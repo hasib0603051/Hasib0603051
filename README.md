@@ -8,3 +8,6 @@ Prices update automatically every trading day after the market closes, via GitHu
 - Edit the page in `src/`, then run `./build.sh` to rebuild `index.html`.
 
 Not investment advice.
+
+## Android app
+Download: https://github.com/hasib0603051/hasib0603051/releases/latest/download/dse-scanner.apk

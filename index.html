@@ -391,13 +391,15 @@ function runBt(){
 async function addText(text,name){const{rows,skipped}=parseText(text,name);if(isDemo||SRC!=='own'){DB={};isDemo=false;SRC='own'}mergeRows(DB,rows);return{rows:rows.length,skipped}}
 async function persist(){}
 let AUTO=null,AUTOCAT=[],SRC='';
+// Inside the Android app the page is a local file, so data comes straight from the GitHub repo
+const DATA=location.protocol==='file:'?'https://raw.githubusercontent.com/hasib0603051/hasib0603051/main/':'';
 async function loadAuto(){
-  const r=await fetch('data/scan.json',{cache:'no-cache'});if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();
+  const r=await fetch(DATA+'data/scan.json',{cache:'no-cache'});if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();
   const D={};for(const[s,rows]of Object.entries(j.s)){const o=D[s]={};for(const x of rows)o[j.dates[x[0]]]=[x[1],x[2],x[3],x[4],x[5],x[6]*1e6,x[7]]}
   AUTO=j;AUTOCAT=j.catA||[];DB=D;isDemo=false;SRC='auto';return j}
 async function loadHistory(){
-  const st=await (await fetch('data/status.json',{cache:'no-cache'})).json();const D={};let n=0;
-  for(const y of st.years){$('#btStatus').textContent='Downloading '+y+'…';const t=await (await fetch('data/history/'+y+'.csv')).text();const p=parseText(t,'');mergeRows(D,p.rows);n+=p.rows.length}
+  const st=await (await fetch(DATA+'data/status.json',{cache:'no-cache'})).json();const D={};let n=0;
+  for(const y of st.years){$('#btStatus').textContent='Downloading '+y+'…';const t=await (await fetch(DATA+'data/history/'+y+'.csv')).text();const p=parseText(t,'');mergeRows(D,p.rows);n+=p.rows.length}
   DB=D;SRC='history';return n}
 const useCatAuto=()=>{let mine=null;try{mine=localStorage.getItem('dse_cat_mine')}catch(e){}return !mine&&AUTOCAT.length};
 function bind(){

@@ -1,0 +1,55 @@
+name: Build Android app
+on:
+  push:
+    branches: [main]
+    paths: ["src/**", "android/**", ".github/workflows/build-apk.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Build page and copy into the app
+        run: |
+          sh build.sh
+          mkdir -p android/app/src/main/assets
+          cp index.html icon-192.png android/app/src/main/assets/
+      - name: Signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD_SECRET: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD_SECRET" >> "$GITHUB_ENV"
+          else
+            # No saved key yet: sign with a throwaway key. Installing a later build then needs an uninstall first.
+            P=$(openssl rand -hex 16)
+            echo "::add-mask::$P"
+            keytool -genkeypair -keystore "$RUNNER_TEMP/release.jks" -alias dse -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$P" -keypass "$P" -dname "CN=DSE Scanner, C=BD" >/dev/null
+            echo "KEYSTORE_PASSWORD=$P" >> "$GITHUB_ENV"
+          fi
+          echo "KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+      - name: Build APK
+        run: gradle -p android assembleRelease --no-daemon
+      - name: Rename
+        run: cp android/app/build/outputs/apk/release/app-release.apk dse-scanner.apk
+      - name: Publish to the "app-latest" release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: app-latest
+          name: DSE Scanner Android app
+          body: "Download dse-scanner.apk on your Android phone and open it to install. Prices update daily by themselves; you only need a new APK when the app itself changes."
+          files: dse-scanner.apk
+          make_latest: true
