@@ -51,7 +51,7 @@ details{background:var(--pan);padding:12px 14px;margin:10px 0}summary{cursor:poi
 @media(max-width:600px){table{font-size:13px}th,td{padding:7px 6px;font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
 <header><div class="wrap"><div><h1>DSE swing <b>scanner</b></h1><div class="stat" id="dataline">Loading…</div></div><div class="stat" id="hitline"></div></div></header>
-<nav class="scroll" aria-label="Sections"><a href="#hits">Hits</a><a href="#all">All stocks</a><a href="#backtest">Backtest</a><a href="#rules">Rules</a><a href="#data">Data</a><a href="#limits">Limits</a></nav>
+<nav class="scroll" aria-label="Sections"><a href="#hits">Hits</a><a href="#all">All stocks</a><a href="#script">My rules</a><a href="#backtest">Backtest</a><a href="#rules">Rules</a><a href="#data">Data</a><a href="#limits">Limits</a></nav>
 <main class="wrap">
 <div id="demoNote" class="banner" hidden>You are looking at made-up demo data (stocks named DEMO…). Nothing here is a real signal. The automatic DSE data could not be loaded yet.</div>
 <div id="staleNote" class="banner soft" hidden></div>
@@ -60,6 +60,17 @@ details{background:var(--pan);padding:12px 14px;margin:10px 0}summary{cursor:poi
 <section id="all"><h2>All stocks, rule by rule</h2><p class="lede">Every stock and which rule it fails. A tick means pass. Use it to learn what “almost” looks like, not to bend the rules.</p>
 <div class="row"><label style="flex:1 1 240px"><span>Find a stock</span><input id="q" placeholder="e.g. BATBC"></label><label style="flex:0 1 220px"><span>Show</span><select id="showSel"><option value="near">Close to passing (4+ of 6)</option><option value="all">All</option><option value="pass">Hits only</option></select></label></div>
 <div class="scroll"><table id="allTable"></table></div><p class="muted" id="allNote"></p></section>
+<section id="script"><h2>My rules (scripting)</h2><p class="lede">Write your own scan rule. The price, liquidity and category filters always apply. Pick how your rule combines with the built-in one, press Apply, then run the backtest to see whether it ever worked.</p>
+<div class="grid"><div><label><span>Your rule</span><textarea id="scriptBox" placeholder="close > ema(50) and rsi(14) < 35" spellcheck="false" autocapitalize="off"></textarea></label>
+<div class="row"><label style="flex:1 1 260px"><span>How to use it</span><select id="scriptMode"><option value="off">Off (built-in rules only)</option><option value="and">Built-in rules AND my rule</option><option value="replace">My rule instead of trend, setup and trigger</option></select></label></div>
+<div class="row"><button id="applyScript">Apply</button><span class="muted" id="scriptStatus"></span></div>
+<h3>Examples (not recommendations)</h3><div class="row" id="examples"></div></div>
+<div class="card"><h3 style="margin-top:0">Cheat sheet</h3><ul class="plain" style="font-size:15px">
+<li><code>close open high low volume value</code>: today’s numbers. Add <code>[1]</code> for yesterday, <code>[5]</code> for 5 days ago.</li>
+<li><code>ema(20) sma(50) rsi(14) atr(14)</code>: indicators over N days.</li>
+<li><code>avgvol(20)</code>: average volume. <code>highest(20) lowest(20)</code>: highest high or lowest low over N days. <code>change(5)</code>: % change over N days.</li>
+<li>Compare with <code>&gt; &lt; &gt;= &lt;= == !=</code>, do maths with <code>+ - * /</code>, combine with <code>and or not</code> and brackets.</li>
+<li>Example: <code>close &gt; highest(20)[1] and volume &gt; 2 * avgvol(20)</code> means a 20-day breakout on double volume.</li></ul></div></div></section>
 <section id="backtest"><h2>Backtest on your data</h2><p class="lede">Replays the rules on every past day in the data you loaded. Buy at the next day’s open, exit at stop, target, or after the max holding days. Costs are charged on both sides. If stop and target fall on the same day it assumes the stop hit first.</p>
 <div class="row"><button id="runBt">Run backtest</button><button class="ghost" id="fullHist">Load full history first (bigger download)</button><span class="muted" id="btStatus"></span></div><div id="btOut"></div></section>
 <section id="rules"><h2>Rules and settings</h2><p class="lede">All thresholds are editable and saved in this browser. Values marked “guess” are my assumptions, not DSE facts.</p>

@@ -1,5 +1,5 @@
 // ---- engine: parsing, indicators, scan, backtest (no DOM) ----
-const DEF={minPrice:20,minValCr:1,valDays:20,useCat:true,ema1:20,ema2:50,ema3:200,pullPct:3,rsiLen:14,rsiLo:40,rsiHi:55,rsiPrior:60,rsiLook:10,volMult:1.5,volDays:20,atrLen:14,atrMult:1.5,swingDays:10,stopMode:'wider',targetR:2,capital:100000,riskPct:1,costPct:0.4,minHold:2,maxHold:20};
+const DEF={minPrice:20,minValCr:1,valDays:20,useCat:true,ema1:20,ema2:50,ema3:200,pullPct:3,rsiLen:14,rsiLo:40,rsiHi:55,rsiPrior:60,rsiLook:10,volMult:1.5,volDays:20,atrLen:14,atrMult:1.5,swingDays:10,stopMode:'wider',targetR:2,capital:100000,riskPct:1,costPct:0.4,minHold:2,maxHold:20,scriptMode:'off',script:''};
 const num=s=>{if(s==null)return NaN;s=String(s).replace(/[,\s"]/g,'');if(s===''||s==='-')return NaN;return +s};
 const MON={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
 const p2=n=>String(n).padStart(2,'0');
@@ -71,7 +71,9 @@ function check(I,i,S,inCat){
   const near=Math.abs(c[i]-I.e1[i])/I.e1[i]*100<=S.pullPct;const rs=I.rsi[i]>=S.rsiLo&&I.rsi[i]<=S.rsiHi&&prior>S.rsiPrior;
   R.setup=warm&&(near||rs);R.setupWhy=near&&rs?'near 20 EMA + RSI reset':near?'near 20 EMA':rs?'RSI reset':'';
   R.trigger=i>0&&b.v>=S.volMult*I.vAvg[i]&&c[i]>c[i-1];
-  R.pass=R.price&&R.liq&&R.cat&&R.trend&&R.setup&&R.trigger;R.base=R.price&&R.liq&&R.cat&&R.trend;R.warm=warm;return R}
+  R.base=R.price&&R.liq&&R.cat&&R.trend;R.warm=warm;R.builtin=R.base&&R.setup&&R.trigger;
+  R.script=S._fn?!!S._fn(I,i):null;
+  R.pass=S._fn&&S.scriptMode==='replace'?(R.price&&R.liq&&R.cat&&R.script):S._fn&&S.scriptMode==='and'?(R.builtin&&R.script):R.builtin;return R}
 function plan(I,i,S,entry){
   const{B}=I;entry=entry??B[i].c;let lo=Infinity;for(let j=Math.max(0,i-S.swingDays+1);j<=i;j++)lo=Math.min(lo,B[j].l);
   const sSw=lo-0.1,sAtr=entry-S.atrMult*I.atr[i];
@@ -112,4 +114,41 @@ function stats(T){const C=T.filter(t=>t.why!=='open');const n=C.length;if(!n)ret
   return{n,win:W.length/n*100,avgW:W.length?gw/W.length:0,avgL:L.length?-gl/L.length:0,exp:sum(C)/n,pf:gl?gw/gl:Infinity,streak:mx,hold:C.reduce((a,t)=>a+t.hold,0)/n,
     avgPct:C.reduce((a,t)=>a+t.pct,0)/n,worst:Math.min(...C.map(t=>t.netR)),stopGap:C.filter(t=>t.why==='stop (gap)').length,
     years:Object.keys(yrs).sort().map(y=>{const a=yrs[y];return{y,n:a.length,win:a.filter(t=>t.netR>0).length/a.length*100,exp:sum(a)/a.length}}),open:T.length-n}}
-if(typeof module!=='undefined')module.exports={DEF,parseText,mergeRows,bars,scan,backtest,stats,plan,size,cbPct,normDate};
+// ---- scripting: tiny safe expression language (no eval) ----
+// Values: close open high low volume value (Tk), with optional [k] = k days ago.
+// Functions: ema(n) sma(n) rsi(n) atr(n) avgvol(n) highest(n) lowest(n) change(n)  (each accepts [k] too)
+// Operators: + - * / > < >= <= == != and or not ( )
+const SCRIPT_FN={ema:1,sma:1,rsi:1,atr:1,avgvol:1,highest:1,lowest:1,change:1};
+const SCRIPT_VAR={close:'c',open:'o',high:'h',low:'l',volume:'v',value:'val'};
+function compileScript(src){
+  const toks=[];const re=/\s*(>=|<=|==|!=|[A-Za-z_]+|\d+(?:\.\d+)?|[-+*/()<>\[\],])/y;let m,pos=0;src=String(src||'').trim();
+  if(!src)return null;
+  while(pos<src.length){re.lastIndex=pos;m=re.exec(src);if(!m){if(/^\s*$/.test(src.slice(pos)))break;throw new Error('Cannot read "'+src.slice(pos,pos+10)+'"')}toks.push(/^[A-Za-z]/.test(m[1])?m[1].toLowerCase():m[1]);pos=re.lastIndex}
+  let k=0;const peek=()=>toks[k],eat=t=>{if(toks[k]!==t)throw new Error('Expected "'+t+'" near "'+(toks[k]??'end')+'"');k++};
+  const off=()=>{if(peek()==='['){k++;const n=+toks[k++];if(!(n>=0))throw new Error('Bad [days ago]');eat(']');return n}return 0};
+  function prim(){const t=toks[k++];if(t==null)throw new Error('Rule ends too early');
+    if(/^\d/.test(t))return()=>+t;
+    if(t==='(' ){const e=or();eat(')');return e}
+    if(t==='-'){const e=prim();return(I,i)=>-e(I,i)}
+    if(t==='not'){const e=cmp();return(I,i)=>e(I,i)?0:1}
+    const w=t.toLowerCase();
+    if(SCRIPT_VAR[w]){const f=SCRIPT_VAR[w];const o=off();return(I,i)=>{const j=i-o;return j<0?NaN:I.B[j][f]}}
+    if(SCRIPT_FN[w]){eat('(');const n=Math.round(+toks[k++]);if(!(n>=1&&n<=500))throw new Error(w+'() needs a number of days, 1 to 500');eat(')');const o=off();
+      return(I,i)=>{const a=series(I,w,n);const j=i-o;return j<0?NaN:a[j]}}
+    throw new Error('Unknown word "'+t+'"')}
+  function mul(){let a=prim();while(peek()==='*'||peek()==='/'){const op=toks[k++],b=prim(),x=a;a=op==='*'?(I,i)=>x(I,i)*b(I,i):(I,i)=>x(I,i)/b(I,i)}return a}
+  function add(){let a=mul();while(peek()==='+'||peek()==='-'){const op=toks[k++],b=mul(),x=a;a=op==='+'?(I,i)=>x(I,i)+b(I,i):(I,i)=>x(I,i)-b(I,i)}return a}
+  function cmp(){let a=add();const op=peek();if(['>','<','>=','<=','==','!='].includes(op)){k++;const b=add(),x=a;
+    const F={'>':(p,q)=>p>q,'<':(p,q)=>p<q,'>=':(p,q)=>p>=q,'<=':(p,q)=>p<=q,'==':(p,q)=>Math.abs(p-q)<1e-9,'!=':(p,q)=>Math.abs(p-q)>=1e-9}[op];a=(I,i)=>F(x(I,i),b(I,i))?1:0}return a}
+  function and(){let a=cmp();while(peek()==='and'){k++;const b=cmp(),x=a;a=(I,i)=>x(I,i)&&b(I,i)?1:0}return a}
+  function or(){let a=and();while(peek()==='or'){k++;const b=and(),x=a;a=(I,i)=>x(I,i)||b(I,i)?1:0}return a}
+  const e=or();if(k<toks.length)throw new Error('Unexpected "'+toks[k]+'"');return(I,i)=>{const v=e(I,i);return isFinite(v)&&v!==0}}
+function series(I,w,n){const key=w+n;I.cache=I.cache||{};if(I.cache[key])return I.cache[key];const c=I.c,B=I.B;let a;
+  if(w==='ema')a=ema(c,n);else if(w==='sma')a=sma(c,n,false);else if(w==='rsi')a=rsi(c,n);else if(w==='atr')a=atr(B,n);else if(w==='avgvol')a=sma(B.map(b=>b.v),n,false);
+  else if(w==='highest'||w==='lowest'){a=new Array(B.length).fill(NaN);for(let i=n-1;i<B.length;i++){let x=w==='highest'?-Infinity:Infinity;for(let j=i-n+1;j<=i;j++)x=w==='highest'?Math.max(x,B[j].h):Math.min(x,B[j].l);a[i]=x}}
+  else if(w==='change'){a=c.map((v,i)=>i>=n?(v/c[i-n]-1)*100:NaN)}
+  return I.cache[key]=a}
+// add N trading days (DSE trades Sunday to Thursday; public holidays are not known here)
+function addTradingDays(d,n){const t=new Date(d+'T00:00:00');let k=0;while(k<n){t.setDate(t.getDate()+1);const w=t.getDay();if(w!==5&&w!==6)k++}
+  return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')}
+if(typeof module!=='undefined')module.exports={DEF,parseText,mergeRows,bars,scan,backtest,stats,plan,size,cbPct,normDate,compileScript,addTradingDays};

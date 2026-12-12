@@ -10,12 +10,12 @@ const FIELDS=[
  ['Trigger',[['volMult','Volume ≥ this × average',0.1],['volDays','Days for avg volume',1]]],
  ['Trade plan',[['stopMode','Stop method','sel',[['wider','Wider of swing low / ATR (guess)'],['tighter','Tighter of the two'],['swing','Swing low only'],['atr','ATR only']]],['swingDays','Swing low lookback (days)',1],['atrLen','ATR length',1],['atrMult','ATR multiple',0.1],['targetR','Target (R multiple)',0.5]]],
  ['Money',[['capital','Capital (Tk)',1000],['riskPct','Risk per trade (% of capital)',0.25],['costPct','Cost per side % (guess: brokerage + fees)',0.05]]],
- ['Backtest',[['minHold','Days before you can sell (guess, settlement)',1],['maxHold','Max holding days',1]]]];
+ ['Settlement and backtest',[['minHold','Settlement (when bought shares can be sold)','sel',[['0','Netting: sell the same day'],['1','T+1'],['2','T+2 (usual for A, B, N; check your broker)'],['3','T+3 (Z category)']]],['maxHold','Max holding days',1]]]];
 let S={...DEF},DB={},CAT=new Set(),isDemo=false,SC=null,sel=null;
 try{Object.assign(S,JSON.parse(localStorage.getItem('dse_s')||'{}'))}catch(e){}
 try{CAT=new Set(JSON.parse(localStorage.getItem('dse_cat')||'[]'))}catch(e){}
 const catSet=()=>isDemo?new Set(Object.keys(DB)):(useCatAuto()?new Set(AUTOCAT):CAT);
-const saveS=()=>{try{localStorage.setItem('dse_s',JSON.stringify(S))}catch(e){}};
+const saveS=()=>{try{const{_fn,...o}=S;localStorage.setItem('dse_s',JSON.stringify(o))}catch(e){}};
 // IndexedDB for price data
 const idb=()=>new Promise((ok,no)=>{try{const r=indexedDB.open('dse_scanner',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}});
 async function put(k,v){try{const d=await idb();await new Promise((ok,no)=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=ok;t.onerror=()=>no(t.error)})}catch(e){}}
@@ -28,11 +28,13 @@ function renderFields(){
     `<label><span>${l}</span><input id="f_${k}" type="number" step="${st}" inputmode="decimal"></label>`).join('')}</div>`).join('');
   syncFields();
   for(const[,fs]of FIELDS)for(const[k,,st]of fs){$('#f_'+k).addEventListener('change',e=>{const v=e.target.value;
-    S[k]=st==='bool'?v==='1':st==='sel'?v:(isFinite(+v)&&v!==''?+v:DEF[k]);saveS();run()})}
+    S[k]=st==='bool'?v==='1':st==='sel'?(isFinite(+v)&&v!==''?+v:v):(isFinite(+v)&&v!==''?+v:DEF[k]);saveS();run()})}
 }
 function syncFields(){for(const[,fs]of FIELDS)for(const[k,,st]of fs){const el=$('#f_'+k);el.value=st==='bool'?(S[k]?'1':'0'):S[k]}}
 
-function run(){
+function compile(){S._fn=null;$('#scriptStatus').textContent='';if(S.scriptMode==='off'||!S.script.trim())return;
+  try{S._fn=compileScript(S.script);$('#scriptStatus').textContent='Rule is on.'}catch(e){$('#scriptStatus').textContent='Error: '+e.message+'. Rule is off until fixed.'}}
+function run(){compile();
   const n=Object.keys(DB).length;
   if(!n){$('#dataline').textContent='No data loaded yet.';$('#hitTable').innerHTML='';$('#allTable').innerHTML='';$('#planCard').innerHTML='<p class="muted">Load data in the Data section.</p>';return}
   const CS=catSet(),catOn=S.useCat&&CS.size>0;const S2={...S,useCat:catOn};
@@ -46,8 +48,8 @@ function run(){
   $('#staleNote').hidden=!warn.length;$('#staleNote').innerHTML=warn.map(esc).join('<br>');
   $('#dataline').innerHTML=`<strong>${n}</strong> stocks · last date <strong>${esc(last)}</strong>${isDemo?' · demo data':''}`;
   $('#hitline').innerHTML=`<strong style="font-size:32px">${hits.length}</strong> hit${hits.length===1?'':'s'} today`;
-  $('#hitTable').innerHTML=hits.length?`<thead><tr><th>Stock</th><th>Close</th><th>Entry</th><th>Stop</th><th>Target</th><th>Shares</th><th>Setup</th></tr></thead><tbody>${hits.map(o=>{const z=size(o.P,S);
-    return`<tr data-s="${esc(o.s)}"><td class="sym">${esc(o.s)}</td><td>${f1(o.c)}</td><td>${f1(o.P.entry)}</td><td>${f1(o.P.stop)}</td><td>${f1(o.P.target)}</td><td>${tk(z.sh)}</td><td style="text-align:left">${esc(o.R.setupWhy)}</td></tr>`}).join('')}</tbody>`
+  $('#hitTable').innerHTML=hits.length?`<thead><tr><th>Stock</th><th>Close</th><th>Entry</th><th>Stop</th><th>Target</th><th>Shares</th><th>Sell from</th><th>Setup</th></tr></thead><tbody>${hits.map(o=>{const z=size(o.P,S);
+    return`<tr data-s="${esc(o.s)}"><td class="sym">${esc(o.s)}</td><td>${f1(o.c)}</td><td>${f1(o.P.entry)}</td><td>${f1(o.P.stop)}</td><td>${f1(o.P.target)}</td><td>${tk(z.sh)}</td><td>${addTradingDays(addTradingDays(o.d,1),S.minHold).slice(5)}</td><td style="text-align:left">${S._fn&&S.scriptMode==='replace'?'my rule':esc(o.R.setupWhy)}</td></tr>`}).join('')}</tbody>`
     :`<tbody><tr><td>No stock passes every rule on ${esc(last)}. That is normal: most days a strict scanner finds nothing, and that is the scanner protecting you. See “All stocks” for the closest ones.</td></tr></tbody>`;
   if(!sel||!out.find(o=>o.s===sel))sel=hits[0]?.s||null;
   renderPlan();renderAll();
@@ -57,11 +59,13 @@ function renderPlan(){
   if(!o){$('#planCard').innerHTML='<p class="muted">No hit selected. Click any row here or in “All stocks”.</p>';return}
   const P=o.P,z=size(P,S),adj=SC.adj[o.s];
   const flags=[];
-  if(!o.R.pass)flags.push(`<b>Not a hit.</b> Fails: ${['price','liq','cat','trend','setup','trigger'].filter(k=>!o.R[k]).join(', ')}.`);
+  if(!o.R.pass)flags.push(`<b>Not a hit.</b> Fails: ${['price','liq','cat','trend','setup','trigger'].filter(k=>!o.R[k]).join(', ')}${o.R.script===false?', your rule':''}.`);
   flags.push(`Tomorrow’s circuit band is ${f1(P.dn)} to ${f1(P.up)} (${P.cb}%). If it opens at the upper limit, do not chase it.`);
   flags.push(P.limDownR>1?`<span class="n">One lower-circuit day (−${P.cb}%) would cost ${f2(P.limDownR)}R, more than your planned loss. Your stop can be skipped if nobody is buying.</span>`:`One lower-circuit day would cost ${f2(P.limDownR)}R, so the stop sits inside one day’s limit.`);
   flags.push(`Target needs +${f1((P.target/P.entry-1)*100)}%: at least ${P.daysToTarget} limit-up day${P.daysToTarget>1?'s':''}; realistically one to four weeks.`);
   if(P.riskPctPx>12)flags.push(`<span class="n">Stop is ${f1(P.riskPctPx)}% away. That is wide; the position will be small.</span>`);
+  {const buy=addTradingDays(o.d,1),sell=addTradingDays(buy,S.minHold);flags.push(`${S.minHold?"Settlement T+"+S.minHold:"Netting (same-day sell)"}: buy on ${buy}, earliest sell ${S.minHold?sell:buy} (trading days, holidays not counted). Until then your stop cannot be executed.`)}
+  if(o.R.script!=null)flags.push(o.R.script?'Your own rule: passes.':'<span class="n">Your own rule: fails.</span>');
   if(z.capped)flags.push('Position is capped by your cash, not by risk.');
   if(adj)flags.push(`Prices were adjusted ${adj} time${adj>1?'s':''} for bonus/rights. Check the chart looks right.`);
   if(o.valCr<S.minValCr*2)flags.push('Liquidity is close to the minimum. Expect slippage when selling.');
@@ -85,12 +89,12 @@ function chart(svg,o){
 }
 function renderAll(){
   if(!SC)return;const q=$('#q').value.trim().toUpperCase(),m=$('#showSel').value;const K=['price','liq','cat','trend','setup','trigger'];
-  let rows=SC.out.filter(o=>(!q||o.s.includes(q)));const sc=o=>K.filter(k=>o.R[k]).length;
+  let rows=SC.out.filter(o=>(!q||o.s.includes(q)));const sc=o=>K.filter(k=>o.R[k]).length+(o.R.script?1:0);
   if(!q){if(m==='near')rows=rows.filter(o=>sc(o)>=4);if(m==='pass')rows=rows.filter(o=>o.R.pass)}
   rows.sort((a,b)=>sc(b)-sc(a)||b.valCr-a.valCr);const shown=rows.slice(0,300);
   const t=v=>v?'<span class="y">✓</span>':'<span class="n">×</span>';
-  $('#allTable').innerHTML=`<thead><tr><th>Stock</th><th>Close</th><th>Value cr</th><th>RSI</th><th>Vol ×</th><th>Price</th><th>Liquid</th><th>Cat A</th><th>Trend</th><th>Setup</th><th>Trigger</th></tr></thead><tbody>${shown.map(o=>
-    `<tr data-s="${esc(o.s)}"><td class="sym">${esc(o.s)}${o.stale?' <span class="muted">(old)</span>':''}</td><td>${f1(o.c)}</td><td>${f2(o.valCr)}</td><td>${f1(o.rsi)}</td><td>${f2(o.volX)}</td>${K.map(k=>`<td>${k==='cat'&&!(S.useCat&&catSet().size)?'<span class="muted">off</span>':t(o.R[k])}</td>`).join('')}</tr>`).join('')}</tbody>`;
+  $('#allTable').innerHTML=`<thead><tr><th>Stock</th><th>Close</th><th>Value cr</th><th>RSI</th><th>Vol ×</th><th>Price</th><th>Liquid</th><th>Cat A</th><th>Trend</th><th>Setup</th><th>Trigger</th>${S._fn?'<th>My rule</th>':''}</tr></thead><tbody>${shown.map(o=>
+    `<tr data-s="${esc(o.s)}"><td class="sym">${esc(o.s)}${o.stale?' <span class="muted">(old)</span>':''}</td><td>${f1(o.c)}</td><td>${f2(o.valCr)}</td><td>${f1(o.rsi)}</td><td>${f2(o.volX)}</td>${K.map(k=>`<td>${k==='cat'&&!(S.useCat&&catSet().size)?'<span class="muted">off</span>':t(o.R[k])}</td>`).join('')}${S._fn?`<td>${t(o.R.script)}</td>`:''}</tr>`).join('')}</tbody>`;
   $('#allNote').textContent=`${rows.length} shown${rows.length>300?' (first 300)':''}. “(old)” means the stock did not trade on the last date.`;
   document.querySelectorAll('tr[data-s]').forEach(r=>r.classList.toggle('sel',r.dataset.s===sel));
 }
@@ -146,6 +150,11 @@ function bind(){
     try{localStorage.setItem('dse_cat_mine','1')}catch(e){}$('#catStatus').textContent=`${CAT.size} codes saved. Your list is used instead of the automatic one.`;run()});
   $('#useAutoCat').addEventListener('click',()=>{try{localStorage.removeItem('dse_cat_mine')}catch(e){}showCat();run()});
   $('#reload').addEventListener('click',boot);
+  $('#scriptBox').value=S.script||'';$('#scriptMode').value=S.scriptMode||'off';
+  $('#applyScript').addEventListener('click',()=>{S.script=$('#scriptBox').value;S.scriptMode=$('#scriptMode').value;if(S.scriptMode==='off'&&S.script.trim()){S.scriptMode='and';$('#scriptMode').value='and'}saveS();run();$('#btOut').innerHTML='';});
+  const EX=[['20-day breakout','close > highest(20)[1] and volume > 2 * avgvol(20)'],['Pullback in uptrend','close > ema(200) and rsi(14) < 40 and close > close[1]'],['Short-term oversold','close > sma(200) and rsi(2) < 10'],['Quiet then up','atr(14) < atr(14)[20] and change(1) > 2']];
+  $('#examples').innerHTML=EX.map((e,i)=>`<button class="ghost" data-x="${i}">${e[0]}</button>`).join('');
+  $('#examples').addEventListener('click',e=>{const b=e.target.closest('button[data-x]');if(b)$('#scriptBox').value=EX[+b.dataset.x][1]});
   $('#fullHist').addEventListener('click',async()=>{try{const n=await loadHistory();$('#btStatus').textContent=`Loaded ${n.toLocaleString()} rows of history.`;run();runBt()}catch(e){$('#btStatus').textContent='Could not load history: '+e.message}});
 }
 function showCat(){const auto=useCatAuto();$('#catBox').value=(auto?AUTOCAT:[...CAT]).join(' ');

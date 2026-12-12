@@ -51,7 +51,7 @@ details{background:var(--pan);padding:12px 14px;margin:10px 0}summary{cursor:poi
 @media(max-width:600px){table{font-size:13px}th,td{padding:7px 6px;font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
 <header><div class="wrap"><div><h1>DSE swing <b>scanner</b></h1><div class="stat" id="dataline">Loading…</div></div><div class="stat" id="hitline"></div></div></header>
-<nav class="scroll" aria-label="Sections"><a href="#hits">Hits</a><a href="#all">All stocks</a><a href="#backtest">Backtest</a><a href="#rules">Rules</a><a href="#data">Data</a><a href="#limits">Limits</a></nav>
+<nav class="scroll" aria-label="Sections"><a href="#hits">Hits</a><a href="#all">All stocks</a><a href="#script">My rules</a><a href="#backtest">Backtest</a><a href="#rules">Rules</a><a href="#data">Data</a><a href="#limits">Limits</a></nav>
 <main class="wrap">
 <div id="demoNote" class="banner" hidden>You are looking at made-up demo data (stocks named DEMO…). Nothing here is a real signal. The automatic DSE data could not be loaded yet.</div>
 <div id="staleNote" class="banner soft" hidden></div>
@@ -60,6 +60,17 @@ details{background:var(--pan);padding:12px 14px;margin:10px 0}summary{cursor:poi
 <section id="all"><h2>All stocks, rule by rule</h2><p class="lede">Every stock and which rule it fails. A tick means pass. Use it to learn what “almost” looks like, not to bend the rules.</p>
 <div class="row"><label style="flex:1 1 240px"><span>Find a stock</span><input id="q" placeholder="e.g. BATBC"></label><label style="flex:0 1 220px"><span>Show</span><select id="showSel"><option value="near">Close to passing (4+ of 6)</option><option value="all">All</option><option value="pass">Hits only</option></select></label></div>
 <div class="scroll"><table id="allTable"></table></div><p class="muted" id="allNote"></p></section>
+<section id="script"><h2>My rules (scripting)</h2><p class="lede">Write your own scan rule. The price, liquidity and category filters always apply. Pick how your rule combines with the built-in one, press Apply, then run the backtest to see whether it ever worked.</p>
+<div class="grid"><div><label><span>Your rule</span><textarea id="scriptBox" placeholder="close > ema(50) and rsi(14) < 35" spellcheck="false" autocapitalize="off"></textarea></label>
+<div class="row"><label style="flex:1 1 260px"><span>How to use it</span><select id="scriptMode"><option value="off">Off (built-in rules only)</option><option value="and">Built-in rules AND my rule</option><option value="replace">My rule instead of trend, setup and trigger</option></select></label></div>
+<div class="row"><button id="applyScript">Apply</button><span class="muted" id="scriptStatus"></span></div>
+<h3>Examples (not recommendations)</h3><div class="row" id="examples"></div></div>
+<div class="card"><h3 style="margin-top:0">Cheat sheet</h3><ul class="plain" style="font-size:15px">
+<li><code>close open high low volume value</code>: today’s numbers. Add <code>[1]</code> for yesterday, <code>[5]</code> for 5 days ago.</li>
+<li><code>ema(20) sma(50) rsi(14) atr(14)</code>: indicators over N days.</li>
+<li><code>avgvol(20)</code>: average volume. <code>highest(20) lowest(20)</code>: highest high or lowest low over N days. <code>change(5)</code>: % change over N days.</li>
+<li>Compare with <code>&gt; &lt; &gt;= &lt;= == !=</code>, do maths with <code>+ - * /</code>, combine with <code>and or not</code> and brackets.</li>
+<li>Example: <code>close &gt; highest(20)[1] and volume &gt; 2 * avgvol(20)</code> means a 20-day breakout on double volume.</li></ul></div></div></section>
 <section id="backtest"><h2>Backtest on your data</h2><p class="lede">Replays the rules on every past day in the data you loaded. Buy at the next day’s open, exit at stop, target, or after the max holding days. Costs are charged on both sides. If stop and target fall on the same day it assumes the stop hit first.</p>
 <div class="row"><button id="runBt">Run backtest</button><button class="ghost" id="fullHist">Load full history first (bigger download)</button><span class="muted" id="btStatus"></span></div><div id="btOut"></div></section>
 <section id="rules"><h2>Rules and settings</h2><p class="lede">All thresholds are editable and saved in this browser. Values marked “guess” are my assumptions, not DSE facts.</p>
@@ -85,7 +96,7 @@ details{background:var(--pan);padding:12px 14px;margin:10px 0}summary{cursor:poi
 <script>
 {
 // ---- engine: parsing, indicators, scan, backtest (no DOM) ----
-const DEF={minPrice:20,minValCr:1,valDays:20,useCat:true,ema1:20,ema2:50,ema3:200,pullPct:3,rsiLen:14,rsiLo:40,rsiHi:55,rsiPrior:60,rsiLook:10,volMult:1.5,volDays:20,atrLen:14,atrMult:1.5,swingDays:10,stopMode:'wider',targetR:2,capital:100000,riskPct:1,costPct:0.4,minHold:2,maxHold:20};
+const DEF={minPrice:20,minValCr:1,valDays:20,useCat:true,ema1:20,ema2:50,ema3:200,pullPct:3,rsiLen:14,rsiLo:40,rsiHi:55,rsiPrior:60,rsiLook:10,volMult:1.5,volDays:20,atrLen:14,atrMult:1.5,swingDays:10,stopMode:'wider',targetR:2,capital:100000,riskPct:1,costPct:0.4,minHold:2,maxHold:20,scriptMode:'off',script:''};
 const num=s=>{if(s==null)return NaN;s=String(s).replace(/[,\s"]/g,'');if(s===''||s==='-')return NaN;return +s};
 const MON={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
 const p2=n=>String(n).padStart(2,'0');
@@ -157,7 +168,9 @@ function check(I,i,S,inCat){
   const near=Math.abs(c[i]-I.e1[i])/I.e1[i]*100<=S.pullPct;const rs=I.rsi[i]>=S.rsiLo&&I.rsi[i]<=S.rsiHi&&prior>S.rsiPrior;
   R.setup=warm&&(near||rs);R.setupWhy=near&&rs?'near 20 EMA + RSI reset':near?'near 20 EMA':rs?'RSI reset':'';
   R.trigger=i>0&&b.v>=S.volMult*I.vAvg[i]&&c[i]>c[i-1];
-  R.pass=R.price&&R.liq&&R.cat&&R.trend&&R.setup&&R.trigger;R.base=R.price&&R.liq&&R.cat&&R.trend;R.warm=warm;return R}
+  R.base=R.price&&R.liq&&R.cat&&R.trend;R.warm=warm;R.builtin=R.base&&R.setup&&R.trigger;
+  R.script=S._fn?!!S._fn(I,i):null;
+  R.pass=S._fn&&S.scriptMode==='replace'?(R.price&&R.liq&&R.cat&&R.script):S._fn&&S.scriptMode==='and'?(R.builtin&&R.script):R.builtin;return R}
 function plan(I,i,S,entry){
   const{B}=I;entry=entry??B[i].c;let lo=Infinity;for(let j=Math.max(0,i-S.swingDays+1);j<=i;j++)lo=Math.min(lo,B[j].l);
   const sSw=lo-0.1,sAtr=entry-S.atrMult*I.atr[i];
@@ -198,6 +211,43 @@ function stats(T){const C=T.filter(t=>t.why!=='open');const n=C.length;if(!n)ret
   return{n,win:W.length/n*100,avgW:W.length?gw/W.length:0,avgL:L.length?-gl/L.length:0,exp:sum(C)/n,pf:gl?gw/gl:Infinity,streak:mx,hold:C.reduce((a,t)=>a+t.hold,0)/n,
     avgPct:C.reduce((a,t)=>a+t.pct,0)/n,worst:Math.min(...C.map(t=>t.netR)),stopGap:C.filter(t=>t.why==='stop (gap)').length,
     years:Object.keys(yrs).sort().map(y=>{const a=yrs[y];return{y,n:a.length,win:a.filter(t=>t.netR>0).length/a.length*100,exp:sum(a)/a.length}}),open:T.length-n}}
+// ---- scripting: tiny safe expression language (no eval) ----
+// Values: close open high low volume value (Tk), with optional [k] = k days ago.
+// Functions: ema(n) sma(n) rsi(n) atr(n) avgvol(n) highest(n) lowest(n) change(n)  (each accepts [k] too)
+// Operators: + - * / > < >= <= == != and or not ( )
+const SCRIPT_FN={ema:1,sma:1,rsi:1,atr:1,avgvol:1,highest:1,lowest:1,change:1};
+const SCRIPT_VAR={close:'c',open:'o',high:'h',low:'l',volume:'v',value:'val'};
+function compileScript(src){
+  const toks=[];const re=/\s*(>=|<=|==|!=|[A-Za-z_]+|\d+(?:\.\d+)?|[-+*/()<>\[\],])/y;let m,pos=0;src=String(src||'').trim();
+  if(!src)return null;
+  while(pos<src.length){re.lastIndex=pos;m=re.exec(src);if(!m){if(/^\s*$/.test(src.slice(pos)))break;throw new Error('Cannot read "'+src.slice(pos,pos+10)+'"')}toks.push(/^[A-Za-z]/.test(m[1])?m[1].toLowerCase():m[1]);pos=re.lastIndex}
+  let k=0;const peek=()=>toks[k],eat=t=>{if(toks[k]!==t)throw new Error('Expected "'+t+'" near "'+(toks[k]??'end')+'"');k++};
+  const off=()=>{if(peek()==='['){k++;const n=+toks[k++];if(!(n>=0))throw new Error('Bad [days ago]');eat(']');return n}return 0};
+  function prim(){const t=toks[k++];if(t==null)throw new Error('Rule ends too early');
+    if(/^\d/.test(t))return()=>+t;
+    if(t==='(' ){const e=or();eat(')');return e}
+    if(t==='-'){const e=prim();return(I,i)=>-e(I,i)}
+    if(t==='not'){const e=cmp();return(I,i)=>e(I,i)?0:1}
+    const w=t.toLowerCase();
+    if(SCRIPT_VAR[w]){const f=SCRIPT_VAR[w];const o=off();return(I,i)=>{const j=i-o;return j<0?NaN:I.B[j][f]}}
+    if(SCRIPT_FN[w]){eat('(');const n=Math.round(+toks[k++]);if(!(n>=1&&n<=500))throw new Error(w+'() needs a number of days, 1 to 500');eat(')');const o=off();
+      return(I,i)=>{const a=series(I,w,n);const j=i-o;return j<0?NaN:a[j]}}
+    throw new Error('Unknown word "'+t+'"')}
+  function mul(){let a=prim();while(peek()==='*'||peek()==='/'){const op=toks[k++],b=prim(),x=a;a=op==='*'?(I,i)=>x(I,i)*b(I,i):(I,i)=>x(I,i)/b(I,i)}return a}
+  function add(){let a=mul();while(peek()==='+'||peek()==='-'){const op=toks[k++],b=mul(),x=a;a=op==='+'?(I,i)=>x(I,i)+b(I,i):(I,i)=>x(I,i)-b(I,i)}return a}
+  function cmp(){let a=add();const op=peek();if(['>','<','>=','<=','==','!='].includes(op)){k++;const b=add(),x=a;
+    const F={'>':(p,q)=>p>q,'<':(p,q)=>p<q,'>=':(p,q)=>p>=q,'<=':(p,q)=>p<=q,'==':(p,q)=>Math.abs(p-q)<1e-9,'!=':(p,q)=>Math.abs(p-q)>=1e-9}[op];a=(I,i)=>F(x(I,i),b(I,i))?1:0}return a}
+  function and(){let a=cmp();while(peek()==='and'){k++;const b=cmp(),x=a;a=(I,i)=>x(I,i)&&b(I,i)?1:0}return a}
+  function or(){let a=and();while(peek()==='or'){k++;const b=and(),x=a;a=(I,i)=>x(I,i)||b(I,i)?1:0}return a}
+  const e=or();if(k<toks.length)throw new Error('Unexpected "'+toks[k]+'"');return(I,i)=>{const v=e(I,i);return isFinite(v)&&v!==0}}
+function series(I,w,n){const key=w+n;I.cache=I.cache||{};if(I.cache[key])return I.cache[key];const c=I.c,B=I.B;let a;
+  if(w==='ema')a=ema(c,n);else if(w==='sma')a=sma(c,n,false);else if(w==='rsi')a=rsi(c,n);else if(w==='atr')a=atr(B,n);else if(w==='avgvol')a=sma(B.map(b=>b.v),n,false);
+  else if(w==='highest'||w==='lowest'){a=new Array(B.length).fill(NaN);for(let i=n-1;i<B.length;i++){let x=w==='highest'?-Infinity:Infinity;for(let j=i-n+1;j<=i;j++)x=w==='highest'?Math.max(x,B[j].h):Math.min(x,B[j].l);a[i]=x}}
+  else if(w==='change'){a=c.map((v,i)=>i>=n?(v/c[i-n]-1)*100:NaN)}
+  return I.cache[key]=a}
+// add N trading days (DSE trades Sunday to Thursday; public holidays are not known here)
+function addTradingDays(d,n){const t=new Date(d+'T00:00:00');let k=0;while(k<n){t.setDate(t.getDate()+1);const w=t.getDay();if(w!==5&&w!==6)k++}
+  return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')}
 
 // Demo data generator: made-up prices, clearly labelled as such in the page
 function demoDB(){
@@ -225,12 +275,12 @@ const FIELDS=[
  ['Trigger',[['volMult','Volume ≥ this × average',0.1],['volDays','Days for avg volume',1]]],
  ['Trade plan',[['stopMode','Stop method','sel',[['wider','Wider of swing low / ATR (guess)'],['tighter','Tighter of the two'],['swing','Swing low only'],['atr','ATR only']]],['swingDays','Swing low lookback (days)',1],['atrLen','ATR length',1],['atrMult','ATR multiple',0.1],['targetR','Target (R multiple)',0.5]]],
  ['Money',[['capital','Capital (Tk)',1000],['riskPct','Risk per trade (% of capital)',0.25],['costPct','Cost per side % (guess: brokerage + fees)',0.05]]],
- ['Backtest',[['minHold','Days before you can sell (guess, settlement)',1],['maxHold','Max holding days',1]]]];
+ ['Settlement and backtest',[['minHold','Settlement (when bought shares can be sold)','sel',[['0','Netting: sell the same day'],['1','T+1'],['2','T+2 (usual for A, B, N; check your broker)'],['3','T+3 (Z category)']]],['maxHold','Max holding days',1]]]];
 let S={...DEF},DB={},CAT=new Set(),isDemo=false,SC=null,sel=null;
 try{Object.assign(S,JSON.parse(localStorage.getItem('dse_s')||'{}'))}catch(e){}
 try{CAT=new Set(JSON.parse(localStorage.getItem('dse_cat')||'[]'))}catch(e){}
 const catSet=()=>isDemo?new Set(Object.keys(DB)):(useCatAuto()?new Set(AUTOCAT):CAT);
-const saveS=()=>{try{localStorage.setItem('dse_s',JSON.stringify(S))}catch(e){}};
+const saveS=()=>{try{const{_fn,...o}=S;localStorage.setItem('dse_s',JSON.stringify(o))}catch(e){}};
 // IndexedDB for price data
 const idb=()=>new Promise((ok,no)=>{try{const r=indexedDB.open('dse_scanner',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}});
 async function put(k,v){try{const d=await idb();await new Promise((ok,no)=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=ok;t.onerror=()=>no(t.error)})}catch(e){}}
@@ -243,11 +293,13 @@ function renderFields(){
     `<label><span>${l}</span><input id="f_${k}" type="number" step="${st}" inputmode="decimal"></label>`).join('')}</div>`).join('');
   syncFields();
   for(const[,fs]of FIELDS)for(const[k,,st]of fs){$('#f_'+k).addEventListener('change',e=>{const v=e.target.value;
-    S[k]=st==='bool'?v==='1':st==='sel'?v:(isFinite(+v)&&v!==''?+v:DEF[k]);saveS();run()})}
+    S[k]=st==='bool'?v==='1':st==='sel'?(isFinite(+v)&&v!==''?+v:v):(isFinite(+v)&&v!==''?+v:DEF[k]);saveS();run()})}
 }
 function syncFields(){for(const[,fs]of FIELDS)for(const[k,,st]of fs){const el=$('#f_'+k);el.value=st==='bool'?(S[k]?'1':'0'):S[k]}}
 
-function run(){
+function compile(){S._fn=null;$('#scriptStatus').textContent='';if(S.scriptMode==='off'||!S.script.trim())return;
+  try{S._fn=compileScript(S.script);$('#scriptStatus').textContent='Rule is on.'}catch(e){$('#scriptStatus').textContent='Error: '+e.message+'. Rule is off until fixed.'}}
+function run(){compile();
   const n=Object.keys(DB).length;
   if(!n){$('#dataline').textContent='No data loaded yet.';$('#hitTable').innerHTML='';$('#allTable').innerHTML='';$('#planCard').innerHTML='<p class="muted">Load data in the Data section.</p>';return}
   const CS=catSet(),catOn=S.useCat&&CS.size>0;const S2={...S,useCat:catOn};
@@ -261,8 +313,8 @@ function run(){
   $('#staleNote').hidden=!warn.length;$('#staleNote').innerHTML=warn.map(esc).join('<br>');
   $('#dataline').innerHTML=`<strong>${n}</strong> stocks · last date <strong>${esc(last)}</strong>${isDemo?' · demo data':''}`;
   $('#hitline').innerHTML=`<strong style="font-size:32px">${hits.length}</strong> hit${hits.length===1?'':'s'} today`;
-  $('#hitTable').innerHTML=hits.length?`<thead><tr><th>Stock</th><th>Close</th><th>Entry</th><th>Stop</th><th>Target</th><th>Shares</th><th>Setup</th></tr></thead><tbody>${hits.map(o=>{const z=size(o.P,S);
-    return`<tr data-s="${esc(o.s)}"><td class="sym">${esc(o.s)}</td><td>${f1(o.c)}</td><td>${f1(o.P.entry)}</td><td>${f1(o.P.stop)}</td><td>${f1(o.P.target)}</td><td>${tk(z.sh)}</td><td style="text-align:left">${esc(o.R.setupWhy)}</td></tr>`}).join('')}</tbody>`
+  $('#hitTable').innerHTML=hits.length?`<thead><tr><th>Stock</th><th>Close</th><th>Entry</th><th>Stop</th><th>Target</th><th>Shares</th><th>Sell from</th><th>Setup</th></tr></thead><tbody>${hits.map(o=>{const z=size(o.P,S);
+    return`<tr data-s="${esc(o.s)}"><td class="sym">${esc(o.s)}</td><td>${f1(o.c)}</td><td>${f1(o.P.entry)}</td><td>${f1(o.P.stop)}</td><td>${f1(o.P.target)}</td><td>${tk(z.sh)}</td><td>${addTradingDays(addTradingDays(o.d,1),S.minHold).slice(5)}</td><td style="text-align:left">${S._fn&&S.scriptMode==='replace'?'my rule':esc(o.R.setupWhy)}</td></tr>`}).join('')}</tbody>`
     :`<tbody><tr><td>No stock passes every rule on ${esc(last)}. That is normal: most days a strict scanner finds nothing, and that is the scanner protecting you. See “All stocks” for the closest ones.</td></tr></tbody>`;
   if(!sel||!out.find(o=>o.s===sel))sel=hits[0]?.s||null;
   renderPlan();renderAll();
@@ -272,11 +324,13 @@ function renderPlan(){
   if(!o){$('#planCard').innerHTML='<p class="muted">No hit selected. Click any row here or in “All stocks”.</p>';return}
   const P=o.P,z=size(P,S),adj=SC.adj[o.s];
   const flags=[];
-  if(!o.R.pass)flags.push(`<b>Not a hit.</b> Fails: ${['price','liq','cat','trend','setup','trigger'].filter(k=>!o.R[k]).join(', ')}.`);
+  if(!o.R.pass)flags.push(`<b>Not a hit.</b> Fails: ${['price','liq','cat','trend','setup','trigger'].filter(k=>!o.R[k]).join(', ')}${o.R.script===false?', your rule':''}.`);
   flags.push(`Tomorrow’s circuit band is ${f1(P.dn)} to ${f1(P.up)} (${P.cb}%). If it opens at the upper limit, do not chase it.`);
   flags.push(P.limDownR>1?`<span class="n">One lower-circuit day (−${P.cb}%) would cost ${f2(P.limDownR)}R, more than your planned loss. Your stop can be skipped if nobody is buying.</span>`:`One lower-circuit day would cost ${f2(P.limDownR)}R, so the stop sits inside one day’s limit.`);
   flags.push(`Target needs +${f1((P.target/P.entry-1)*100)}%: at least ${P.daysToTarget} limit-up day${P.daysToTarget>1?'s':''}; realistically one to four weeks.`);
   if(P.riskPctPx>12)flags.push(`<span class="n">Stop is ${f1(P.riskPctPx)}% away. That is wide; the position will be small.</span>`);
+  {const buy=addTradingDays(o.d,1),sell=addTradingDays(buy,S.minHold);flags.push(`${S.minHold?"Settlement T+"+S.minHold:"Netting (same-day sell)"}: buy on ${buy}, earliest sell ${S.minHold?sell:buy} (trading days, holidays not counted). Until then your stop cannot be executed.`)}
+  if(o.R.script!=null)flags.push(o.R.script?'Your own rule: passes.':'<span class="n">Your own rule: fails.</span>');
   if(z.capped)flags.push('Position is capped by your cash, not by risk.');
   if(adj)flags.push(`Prices were adjusted ${adj} time${adj>1?'s':''} for bonus/rights. Check the chart looks right.`);
   if(o.valCr<S.minValCr*2)flags.push('Liquidity is close to the minimum. Expect slippage when selling.');
@@ -300,12 +354,12 @@ function chart(svg,o){
 }
 function renderAll(){
   if(!SC)return;const q=$('#q').value.trim().toUpperCase(),m=$('#showSel').value;const K=['price','liq','cat','trend','setup','trigger'];
-  let rows=SC.out.filter(o=>(!q||o.s.includes(q)));const sc=o=>K.filter(k=>o.R[k]).length;
+  let rows=SC.out.filter(o=>(!q||o.s.includes(q)));const sc=o=>K.filter(k=>o.R[k]).length+(o.R.script?1:0);
   if(!q){if(m==='near')rows=rows.filter(o=>sc(o)>=4);if(m==='pass')rows=rows.filter(o=>o.R.pass)}
   rows.sort((a,b)=>sc(b)-sc(a)||b.valCr-a.valCr);const shown=rows.slice(0,300);
   const t=v=>v?'<span class="y">✓</span>':'<span class="n">×</span>';
-  $('#allTable').innerHTML=`<thead><tr><th>Stock</th><th>Close</th><th>Value cr</th><th>RSI</th><th>Vol ×</th><th>Price</th><th>Liquid</th><th>Cat A</th><th>Trend</th><th>Setup</th><th>Trigger</th></tr></thead><tbody>${shown.map(o=>
-    `<tr data-s="${esc(o.s)}"><td class="sym">${esc(o.s)}${o.stale?' <span class="muted">(old)</span>':''}</td><td>${f1(o.c)}</td><td>${f2(o.valCr)}</td><td>${f1(o.rsi)}</td><td>${f2(o.volX)}</td>${K.map(k=>`<td>${k==='cat'&&!(S.useCat&&catSet().size)?'<span class="muted">off</span>':t(o.R[k])}</td>`).join('')}</tr>`).join('')}</tbody>`;
+  $('#allTable').innerHTML=`<thead><tr><th>Stock</th><th>Close</th><th>Value cr</th><th>RSI</th><th>Vol ×</th><th>Price</th><th>Liquid</th><th>Cat A</th><th>Trend</th><th>Setup</th><th>Trigger</th>${S._fn?'<th>My rule</th>':''}</tr></thead><tbody>${shown.map(o=>
+    `<tr data-s="${esc(o.s)}"><td class="sym">${esc(o.s)}${o.stale?' <span class="muted">(old)</span>':''}</td><td>${f1(o.c)}</td><td>${f2(o.valCr)}</td><td>${f1(o.rsi)}</td><td>${f2(o.volX)}</td>${K.map(k=>`<td>${k==='cat'&&!(S.useCat&&catSet().size)?'<span class="muted">off</span>':t(o.R[k])}</td>`).join('')}${S._fn?`<td>${t(o.R.script)}</td>`:''}</tr>`).join('')}</tbody>`;
   $('#allNote').textContent=`${rows.length} shown${rows.length>300?' (first 300)':''}. “(old)” means the stock did not trade on the last date.`;
   document.querySelectorAll('tr[data-s]').forEach(r=>r.classList.toggle('sel',r.dataset.s===sel));
 }
@@ -361,6 +415,11 @@ function bind(){
     try{localStorage.setItem('dse_cat_mine','1')}catch(e){}$('#catStatus').textContent=`${CAT.size} codes saved. Your list is used instead of the automatic one.`;run()});
   $('#useAutoCat').addEventListener('click',()=>{try{localStorage.removeItem('dse_cat_mine')}catch(e){}showCat();run()});
   $('#reload').addEventListener('click',boot);
+  $('#scriptBox').value=S.script||'';$('#scriptMode').value=S.scriptMode||'off';
+  $('#applyScript').addEventListener('click',()=>{S.script=$('#scriptBox').value;S.scriptMode=$('#scriptMode').value;if(S.scriptMode==='off'&&S.script.trim()){S.scriptMode='and';$('#scriptMode').value='and'}saveS();run();$('#btOut').innerHTML='';});
+  const EX=[['20-day breakout','close > highest(20)[1] and volume > 2 * avgvol(20)'],['Pullback in uptrend','close > ema(200) and rsi(14) < 40 and close > close[1]'],['Short-term oversold','close > sma(200) and rsi(2) < 10'],['Quiet then up','atr(14) < atr(14)[20] and change(1) > 2']];
+  $('#examples').innerHTML=EX.map((e,i)=>`<button class="ghost" data-x="${i}">${e[0]}</button>`).join('');
+  $('#examples').addEventListener('click',e=>{const b=e.target.closest('button[data-x]');if(b)$('#scriptBox').value=EX[+b.dataset.x][1]});
   $('#fullHist').addEventListener('click',async()=>{try{const n=await loadHistory();$('#btStatus').textContent=`Loaded ${n.toLocaleString()} rows of history.`;run();runBt()}catch(e){$('#btStatus').textContent='Could not load history: '+e.message}});
 }
 function showCat(){const auto=useCatAuto();$('#catBox').value=(auto?AUTOCAT:[...CAT]).join(' ');
