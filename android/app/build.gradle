@@ -6,8 +6,8 @@ android {
         applicationId "bd.scanner.dse"
         minSdk 24
         targetSdk 34
-        versionCode (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger()
-        versionName "1." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
+        versionCode = Integer.parseInt(System.getenv("GITHUB_RUN_NUMBER") ?: "1")
+        versionName = "1." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
     }
     // The signing key never lives in the repo. The build workflow supplies it (from a repository secret, or a throwaway key).
     signingConfigs {
