@@ -13,7 +13,7 @@ ROOT = os.path.join(os.path.dirname(__file__), "..", "data")
 HIST = os.path.join(ROOT, "history")
 COLS = ["date", "code", "ltp", "high", "low", "open", "close", "ycp", "trade", "value_mn", "volume"]
 UA = {"User-Agent": "Mozilla/5.0 (compatible; dse-scanner/1.0; personal use)"}
-SCAN_DAYS = 320
+SCAN_DAYS = 260
 log = []
 
 
@@ -103,6 +103,12 @@ def fetch_category():
         except Exception as e:  # noqa: BLE001
             say("category fetch failed", path, e)
             continue
+        a = t.find("Category - A")  # the page header has a ticker of every company; the A table starts here
+        if a < 0:
+            say("category marker not found:", path)
+            continue
+        b = t.find("ltp-group", a)
+        t = t[a: b if b > 0 else len(t)]
         codes = sorted(set(re.findall(r"displayCompany\.php\?name=([A-Za-z0-9&\-]+)", t)))
         if len(codes) >= 30:
             return [c.upper() for c in codes]
@@ -124,11 +130,11 @@ def build_scan(data, cat):
         if d not in keep:
             continue
         _, _, ltp, hi, lo, op, cl, ycp, trade, val, vol = r
-        s.setdefault(code, []).append([di[d], fmt(op), fmt(hi), fmt(lo), fmt(cl), fmt(vol), fmt(val), fmt(ycp), fmt(ltp)])
+        s.setdefault(code, []).append([di[d], fmt(op), fmt(hi), fmt(lo), fmt(cl), fmt(vol), fmt(val), fmt(ycp)])
     for v in s.values():
         v.sort()
     out = {"updated": dt.datetime.utcnow().isoformat(timespec="minutes") + "Z", "dates": dates, "s": s,
-           "catA": cat or [], "cols": "dateIndex,open,high,low,close,volume,value_mn,ycp,ltp"}
+           "catA": cat or [], "cols": "dateIndex,open,high,low,close,volume,value_mn,ycp"}
     with open(os.path.join(ROOT, "scan.json"), "w") as fh:
         json.dump(out, fh, separators=(",", ":"))
 
