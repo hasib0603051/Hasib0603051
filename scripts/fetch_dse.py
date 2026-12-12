@@ -27,10 +27,10 @@ def get(path):
     last = None
     for base in BASES:
         url = base + path
-        for attempt in range(3):
+        for attempt in range(2):
             try:
                 req = urllib.request.Request(url, headers=UA)
-                with urllib.request.urlopen(req, timeout=120) as r:
+                with urllib.request.urlopen(req, timeout=90) as r:
                     return r.read().decode("utf-8", "replace")
             except Exception as e:  # noqa: BLE001
                 last = f"{url}: {e}"
@@ -133,6 +133,39 @@ def build_scan(data, cat):
         json.dump(out, fh, separators=(",", ":"))
 
 
+T0 = time.time()
+INCOMPLETE = []
+BUDGET = int(os.environ.get("TIME_BUDGET", "1800"))  # seconds; save what we have and stop after this
+
+
+def fetch_span(data, cur, stop, ok, fail):
+    streak = 0
+    while cur <= stop:
+        if time.time() - T0 > BUDGET:
+            say("time budget used up at", cur, "- the next run continues")
+            INCOMPLETE.append(cur)
+            break
+        if streak >= 3:
+            say("3 failures in a row, stopping this span at", cur)
+            INCOMPLETE.append(cur)
+            break
+        end = min(cur + dt.timedelta(days=30), stop)
+        try:
+            rows = fetch_range(cur.isoformat(), end.isoformat())
+            for r in rows:
+                data[(r[0], r[1])] = r
+            say(cur, "to", end, ":", len(rows), "rows")
+            ok += 1
+            streak = 0
+        except Exception as e:  # noqa: BLE001
+            say(cur, "to", end, "FAILED:", e)
+            fail += 1
+            streak += 1
+        cur = end + dt.timedelta(days=1)
+        time.sleep(1.5)
+    return ok, fail
+
+
 def main():
     os.makedirs(ROOT, exist_ok=True)
     data = load_history()
@@ -140,23 +173,24 @@ def main():
     if data:
         start = dt.date.fromisoformat(max(d for d, _ in data)) - dt.timedelta(days=3)
     else:
-        start = today - dt.timedelta(days=int(os.environ.get("BACKFILL_DAYS", "1100")))
+        start = today - dt.timedelta(days=int(os.environ.get("HISTORY_DAYS", "1830")))
+    ranges = []
+    want_from = today - dt.timedelta(days=int(os.environ.get("HISTORY_DAYS", "1830")))  # about 5 years
+    mark = os.path.join(ROOT, "backfill_done.txt")
+    if data and not os.path.exists(mark):
+        first = dt.date.fromisoformat(min(d for d, _ in data))
+        if first > want_from + dt.timedelta(days=7):
+            ranges.append((want_from, first - dt.timedelta(days=1)))
+            say("backfilling older history from", want_from, "to", first)
+    ranges.append((start, today))
     say("have", len(data), "rows; fetching from", start)
     ok = fail = 0
-    cur = start
-    while cur <= today:
-        end = min(cur + dt.timedelta(days=30), today)
-        try:
-            rows = fetch_range(cur.isoformat(), end.isoformat())
-            for r in rows:
-                data[(r[0], r[1])] = r
-            say(cur, "to", end, ":", len(rows), "rows")
-            ok += 1
-        except Exception as e:  # noqa: BLE001
-            say(cur, "to", end, "FAILED:", e)
-            fail += 1
-        cur = end + dt.timedelta(days=1)
-        time.sleep(1.5)
+    # newest first, so the daily scan stays current even if older history runs out of time
+    for cur, stop in reversed(ranges):
+        ok, fail = fetch_span(data, cur, stop, ok, fail)
+    if data and not os.path.exists(mark) and not INCOMPLETE:
+        with open(mark, "w") as fh:
+            fh.write(f"Older history requested back to {want_from} on {today}. Delete this file to try again.\n")
     cat = fetch_category()
     catfile = os.path.join(ROOT, "category.json")
     if cat:
