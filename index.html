@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DSE swing scanner</title>
+<meta name="claude:search" content="A stock scanner for the Dhaka Stock Exchange that filters pasted or uploaded daily price data for swing-trade setups: trend, pullback, and volume rules. It shows entry, stop, target, circuit-breaker checks and position size for each hit, and backtests the rules on the same data. Table-led layout in stone, black and brick red. Similar to a stock screener or technical scanner.">
+<meta name="theme-color" content="#141210"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><link rel="icon" href="icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#141210,#ece8e2);--mut:light-dark(#5d5850,#a39d93);--pan:light-dark(#fff,#211e1b);--rule:light-dark(#cfcac2,#3a3530);--acc:#c8371e;--acc2:light-dark(#c8371e,#ef6a52);--ok:light-dark(#1d6b3a,#5fc285);--no:light-dark(#b3311b,#ef6a52)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}html{scroll-padding-top:72px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+header{background:var(--ink);color:var(--bg)}header .wrap{padding-block:22px 18px;display:flex;flex-wrap:wrap;gap:8px 24px;align-items:end;justify-content:space-between}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0;font-weight:700}h1 b{color:var(--acc2)}
+h2{font-size:26px;line-height:1.1;margin:0 0 6px}h3{font-size:18px;margin:18px 0 6px}
+.stat{font-size:14px;opacity:.85}.stat strong{font-size:16px}
+nav.scroll{display:flex;gap:4px;white-space:nowrap;background:var(--pan);border-bottom:1px solid var(--rule)}nav a{flex:none;color:var(--ink);text-decoration:none;padding:12px 14px;font-weight:500;font-size:15px}nav a:hover{color:var(--acc2)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+section{padding:28px 0;border-bottom:1px solid var(--rule)}
+.lede{color:var(--mut);margin:0 0 14px;max-width:70ch}
+.banner{background:var(--acc);color:#fff;padding:10px 14px;margin:14px 0;font-size:15px}.banner.soft{background:var(--pan);color:var(--ink);border-left:4px solid var(--acc)}
+table{border-collapse:collapse;width:100%;background:var(--pan);font-variant-numeric:tabular-nums}
+th,td{padding:9px 10px;text-align:right;border-bottom:1px solid var(--rule);white-space:nowrap;font-size:15px}
+th{font-size:13px;color:var(--mut);font-weight:500;text-align:right;border-bottom:2px solid var(--ink)}
+th:first-child,td:first-child{text-align:left}
+tbody tr{cursor:pointer}tbody tr:hover{background:light-dark(#f4f1ec,#2a2622)}tr.sel{background:light-dark(#fbe9e5,#3a221d)!important}
+td.sym{font-weight:700}.y{color:var(--ok);font-weight:700}.n{color:var(--no)}
+.grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--pan);padding:16px;border-top:3px solid var(--ink)}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px 16px;margin:10px 0}
+.kv div{border-bottom:1px solid var(--rule);padding-bottom:6px}.kv small{display:block;color:var(--mut);font-size:13px}.kv b{font-size:22px;font-variant-numeric:tabular-nums}
+.kv .a b{color:var(--acc2)}
+.flags{margin:10px 0 0;padding-left:18px;font-size:15px}.flags li{margin:4px 0}
+svg{display:block;width:100%;height:260px}
+.fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px 18px}
+label{display:block;font-size:14px;color:var(--mut)}label span{display:block;margin-bottom:3px}
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--pan);border:1px solid var(--rule);padding:9px 10px;width:100%;min-height:44px}
+textarea{min-height:120px;font-size:14px;font-family:ui-monospace,monospace}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--acc2);outline-offset:1px}
+button{font:inherit;font-weight:700;min-height:44px;padding:8px 16px;border:2px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer}
+button.ghost{background:transparent;color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}
+.tabs button{background:transparent;color:var(--ink);border-width:0 0 3px;border-color:transparent}.tabs button[aria-pressed=true]{border-color:var(--acc)}
+.big{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:2px;background:var(--rule);margin:12px 0}
+.big div{background:var(--pan);padding:14px}.big small{display:block;color:var(--mut);font-size:13px}.big b{font-size:30px;line-height:1.1;font-variant-numeric:tabular-nums}
+.bars div{display:grid;grid-template-columns:70px minmax(0,1fr) 44px;gap:8px;align-items:center;font-size:14px;margin:3px 0}.bars i{display:block;height:16px;background:var(--ink)}.bars i.neg{background:var(--acc)}
+.muted{color:var(--mut);font-size:14px}ul.plain{padding-left:18px}ul.plain li{margin:6px 0;max-width:75ch}
+details{background:var(--pan);padding:12px 14px;margin:10px 0}summary{cursor:pointer;font-weight:700}
+@media(max-width:600px){table{font-size:13px}th,td{padding:7px 6px;font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
+<header><div class="wrap"><div><h1>DSE swing <b>scanner</b></h1><div class="stat" id="dataline">Loading…</div></div><div class="stat" id="hitline"></div></div></header>
+<nav class="scroll" aria-label="Sections"><a href="#hits">Hits</a><a href="#all">All stocks</a><a href="#backtest">Backtest</a><a href="#rules">Rules</a><a href="#data">Data</a><a href="#limits">Limits</a></nav>
+<main class="wrap">
+<div id="demoNote" class="banner" hidden>You are looking at made-up demo data (stocks named DEMO…). Nothing here is a real signal. The automatic DSE data could not be loaded yet.</div>
+<div id="staleNote" class="banner soft" hidden></div>
+<section id="hits"><h2>Today’s hits</h2><p class="lede" id="hitsLede">Stocks that pass every rule on the last date in your data. Click one to see its trade plan.</p>
+<div class="grid"><div class="scroll"><table class="stack" id="hitTable"></table></div><div class="card" id="planCard"><p class="muted">Pick a stock to see its plan.</p></div></div></section>
+<section id="all"><h2>All stocks, rule by rule</h2><p class="lede">Every stock and which rule it fails. A tick means pass. Use it to learn what “almost” looks like, not to bend the rules.</p>
+<div class="row"><label style="flex:1 1 240px"><span>Find a stock</span><input id="q" placeholder="e.g. BATBC"></label><label style="flex:0 1 220px"><span>Show</span><select id="showSel"><option value="near">Close to passing (4+ of 6)</option><option value="all">All</option><option value="pass">Hits only</option></select></label></div>
+<div class="scroll"><table id="allTable"></table></div><p class="muted" id="allNote"></p></section>
+<section id="backtest"><h2>Backtest on your data</h2><p class="lede">Replays the rules on every past day in the data you loaded. Buy at the next day’s open, exit at stop, target, or after the max holding days. Costs are charged on both sides. If stop and target fall on the same day it assumes the stop hit first.</p>
+<div class="row"><button id="runBt">Run backtest</button><button class="ghost" id="fullHist">Load full history first (bigger download)</button><span class="muted" id="btStatus"></span></div><div id="btOut"></div></section>
+<section id="rules"><h2>Rules and settings</h2><p class="lede">All thresholds are editable and saved in this browser. Values marked “guess” are my assumptions, not DSE facts.</p>
+<div id="fieldsBox"></div><div class="row"><button class="ghost" id="resetS">Reset to defaults</button></div></section>
+<section id="data"><h2>Data</h2>
+<p class="lede" id="autoInfo">Prices update automatically every trading day around 4 pm Dhaka time, from the DSE day-end archive. Open the app after that to see the new scan.</p>
+<div class="row"><button id="reload">Check for new data</button><span class="muted" id="loadStatus"></span></div>
+<h3>Category A list</h3><p class="lede" id="catInfo">The price archive does not say which category a stock is in. The daily update tries to fetch the A list from DSE. If it is missing, paste the A codes here (any separator).</p>
+<label><span>Category A trading codes</span><textarea id="catBox" placeholder="ACI BATBC BXPHARMA GP SQURPHARMA …"></textarea></label>
+<div class="row"><button id="saveCat">Save my list</button><button class="ghost" id="useAutoCat">Use the automatic list</button><span class="muted" id="catStatus"></span></div>
+<details><summary>Add your own data (optional)</summary>
+<p class="muted">Paste the DSE day-end archive table, or upload CSV files with Date, Open, High, Low, Close, Volume and a Symbol column. This replaces the automatic data until you press “Check for new data”.</p>
+<label><span>Paste data</span><textarea id="paste"></textarea></label>
+<div class="row"><button id="addPaste">Add pasted data</button><input type="file" id="files" multiple accept=".csv,.txt,.tsv" style="max-width:320px"><button class="ghost" id="loadDemo">Load demo data</button></div></details></section>
+<section id="limits"><h2>What this cannot do</h2><ul class="plain">
+<li><b>Your data is the ceiling.</b> End-of-day only. A hit today means “look at it before tomorrow’s open”, not “buy at today’s close”.</li>
+<li><b>Prices are not adjusted for you by DSE.</b> Bonus shares and rights cut the price overnight and look like a crash. The page adjusts using the YCP column when the data has it, and otherwise treats any overnight gap above 12% as a corporate action (guess). Check any hit that shows adjustments.</li>
+<li><b>Category list is today’s list.</b> The backtest applies it to the past, which flatters results (survivorship bias: stocks that fell to Z are already gone from your list).</li>
+<li><b>Stops are not guaranteed in Dhaka.</b> On a lower-circuit day there may be no buyers at all. The plan card shows how many R one limit-down day costs. Settlement also means you cannot sell for the first days after buying (minimum hold, guess 2 days).</li>
+<li><b>A backtest is a rear-view mirror.</b> Under 30 trades means it tells you almost nothing. Compare against the trend-only baseline: if the full rules do not beat it, the entry trigger adds nothing.</li>
+<li>Not investment advice. Paper-trade it for a month before using real money.</li></ul></section>
+</main>
+<script>
+{
+// ---- engine: parsing, indicators, scan, backtest (no DOM) ----
+const DEF={minPrice:20,minValCr:1,valDays:20,useCat:true,ema1:20,ema2:50,ema3:200,pullPct:3,rsiLen:14,rsiLo:40,rsiHi:55,rsiPrior:60,rsiLook:10,volMult:1.5,volDays:20,atrLen:14,atrMult:1.5,swingDays:10,stopMode:'wider',targetR:2,capital:100000,riskPct:1,costPct:0.4,minHold:2,maxHold:20};
+const num=s=>{if(s==null)return NaN;s=String(s).replace(/[,\s"]/g,'');if(s===''||s==='-')return NaN;return +s};
+const MON={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
+const p2=n=>String(n).padStart(2,'0');
+function normDate(s){
+  s=String(s).trim().replace(/"/g,'');let m;
+  if(m=s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/))return m[1]+'-'+p2(m[2])+'-'+p2(m[3]);
+  if(m=s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/))return m[3]+'-'+p2(m[2])+'-'+p2(m[1]); // DD/MM/YYYY (Bangladesh style)
+  if(m=s.match(/^(\d{1,2})[- ]([A-Za-z]{3})[a-z]*[- ,]+(\d{4})/)){const mo=MON[m[2].toLowerCase()];if(mo)return m[3]+'-'+p2(mo)+'-'+p2(m[1])}
+  if(m=s.match(/^([A-Za-z]{3})[a-z]* (\d{1,2}),? (\d{4})/)){const mo=MON[m[1].toLowerCase()];if(mo)return m[3]+'-'+p2(mo)+'-'+p2(m[2])}
+  return null;
+}
+// Returns {rows:[{s,d,o,h,l,c,v,val,ycp}], skipped}
+function parseText(text,fname){
+  const lines=text.split(/\r?\n/);const rows=[];let skipped=0;
+  const stem=(fname||'').replace(/\.[^.]+$/,'').replace(/[^A-Za-z0-9]/g,'').toUpperCase();
+  let hi=-1,hdr=null,delim=null;
+  for(let i=0;i<Math.min(lines.length,60);i++){const l=lines[i];if(/date/i.test(l)&&/close/i.test(l)){hi=i;delim=l.includes('\t')?'\t':l.includes(';')?';':',';hdr=l.split(delim).map(x=>x.trim().toLowerCase().replace(/"/g,''));break}}
+  const dseStyle=hdr&&delim==='\t'&&hdr.some(h=>/ltp|trading code/.test(h));
+  if(hdr&&!dseStyle){
+    const f=re=>hdr.findIndex(h=>re.test(h));
+    const ix={d:f(/date/),s:f(/trading.?code|symbol|ticker|^code$|scrip|instrument/),o:f(/^open/),h:f(/^high/),l:f(/^low/),c:f(/^close|^closep/),v:f(/vol/),val:f(/value|turnover/),y:f(/ycp|prev/)};
+    const mn=ix.val>=0&&/mn|million/.test(hdr[ix.val])?1e6:1;
+    if(ix.d>=0&&ix.c>=0){
+      for(let i=hi+1;i<lines.length;i++){const t=lines[i].split(delim);if(t.length<2)continue;
+        const d=normDate(t[ix.d]);const s=ix.s>=0?String(t[ix.s]).trim().replace(/"/g,'').toUpperCase():stem;
+        const c=num(t[ix.c]);if(!d||!s||!(c>0)){skipped++;continue}
+        const o=ix.o>=0?num(t[ix.o]):c,h=ix.h>=0?num(t[ix.h]):c,l=ix.l>=0?num(t[ix.l]):c,v=ix.v>=0?num(t[ix.v]):0;
+        rows.push({s,d,o:o>0?o:c,h:h>0?h:c,l:l>0?l:c,c,v:v>=0?v:0,val:ix.val>=0?num(t[ix.val])*mn:NaN,ycp:ix.y>=0?num(t[ix.y]):NaN})}
+      if(rows.length)return{rows,skipped};
+    }
+  }
+  // DSE day-end archive copied from the web page: # DATE CODE LTP HIGH LOW OPENP CLOSEP YCP TRADE VALUE(mn) VOLUME
+  for(const l of lines){const t=l.trim().split(/\s+/);const di=t.findIndex(x=>/^\d{4}-\d{2}-\d{2}$/.test(x));
+    if(di<0||t.length<di+11)continue;const s=t[di+1].toUpperCase();const n=t.slice(di+2,di+11).map(num);
+    if(n.some(x=>isNaN(x))){skipped++;continue}
+    const[ltp,h,l2,o,c0,ycp,trade,val,v]=n;const c=c0>0?c0:ltp;if(!(c>0)){skipped++;continue}
+    rows.push({s,d:t[di],o:o>0?o:c,h:h>0?h:c,l:l2>0?l2:c,c,v,val:val*1e6,ycp})}
+  return{rows,skipped};
+}
+function mergeRows(DB,rows){
+  for(const r of rows){const a=DB[r.s]||(DB[r.s]={});a[r.d]=[r.o,r.h,r.l,r.c,r.v,isNaN(r.val)?null:r.val,isNaN(r.ycp)?null:r.ycp]}
+}
+// DB: {SYM:{date:[o,h,l,c,v,val,ycp]}} -> sorted bars with split/bonus adjustment
+function bars(DBsym){
+  const ds=Object.keys(DBsym).sort();const B=ds.map(d=>{const x=DBsym[d];return{d,o:x[0],h:x[1],l:x[2],c:x[3],v:x[4],val:x[5]!=null?x[5]:x[3]*x[4],ycp:x[6]}});
+  let f=1,adj=0;const n=B.length;const fac=new Array(n).fill(1);
+  for(let i=n-1;i>0;i--){fac[i]=f;const pc=B[i-1].c;let r=1;
+    if(B[i].ycp>0&&pc>0){r=B[i].ycp/pc;if(Math.abs(r-1)<0.02)r=1}
+    else if(pc>0&&Math.abs(B[i].o/pc-1)>0.12)r=B[i].o/pc; // no YCP: a >12% overnight gap is beyond the circuit limit, so assume a corporate action
+    if(r!==1){f*=r;adj++}}
+  fac[0]=f;
+  return{B:B.map((b,i)=>({d:b.d,o:b.o*fac[i],h:b.h*fac[i],l:b.l*fac[i],c:b.c*fac[i],v:b.v/fac[i],val:b.val,rc:b.c})),adj};
+}
+function ema(a,n){const o=new Array(a.length).fill(NaN);const k=2/(n+1);let e=NaN;for(let i=0;i<a.length;i++){if(i===n-1){let s=0;for(let j=0;j<n;j++)s+=a[j];e=s/n}else if(i>=n)e=a[i]*k+e*(1-k);o[i]=i>=n-1?e:NaN}return o}
+function rsi(c,n){const o=new Array(c.length).fill(NaN);let g=0,l=0;for(let i=1;i<c.length;i++){const d=c[i]-c[i-1];const up=Math.max(d,0),dn=Math.max(-d,0);
+  if(i<=n){g+=up;l+=dn;if(i===n){g/=n;l/=n;o[i]=l===0?100:100-100/(1+g/l)}}else{g=(g*(n-1)+up)/n;l=(l*(n-1)+dn)/n;o[i]=l===0?100:100-100/(1+g/l)}}return o}
+function atr(B,n){const o=new Array(B.length).fill(NaN);let a=0;for(let i=1;i<B.length;i++){const tr=Math.max(B[i].h-B[i].l,Math.abs(B[i].h-B[i-1].c),Math.abs(B[i].l-B[i-1].c));
+  if(i<=n){a+=tr;if(i===n){a/=n;o[i]=a}}else{a=(a*(n-1)+tr)/n;o[i]=a}}return o}
+function sma(a,n,excl){const o=new Array(a.length).fill(NaN);let s=0;const q=excl?1:0;for(let i=0;i<a.length;i++){const j=i-q;if(j>=0)s+=a[j];if(j-n>=0)s-=a[j-n];if(j>=n-1)o[i]=s/n}return o}
+function indic(B,S){const c=B.map(b=>b.c);return{B,c,e1:ema(c,S.ema1),e2:ema(c,S.ema2),e3:ema(c,S.ema3),rsi:rsi(c,S.rsiLen),atr:atr(B,S.atrLen),vAvg:sma(B.map(b=>b.v),S.volDays,true),valAvg:sma(B.map(b=>b.val),S.valDays,false)}}
+// DSE circuit breaker: percent by previous close slab (checked against dse.com.bd circuit-breaker page, Dec 2026)
+function cbPct(p){return p<=200?10:p<=500?8.75:p<=1000?7.5:p<=2000?6.25:p<=5000?5:3.75}
+const tick=x=>Math.round(x*10)/10;
+function check(I,i,S,inCat){
+  const{B,c}=I;const b=B[i];const R={};const warm=i>=S.ema3&&!isNaN(I.e3[i])&&!isNaN(I.vAvg[i]);
+  R.price=b.rc>=S.minPrice;R.liq=I.valAvg[i]>=S.minValCr*1e7;R.cat=!S.useCat||inCat;
+  R.trend=warm&&c[i]>I.e2[i]&&I.e2[i]>I.e3[i];
+  let prior=-1;for(let j=Math.max(0,i-S.rsiLook);j<i;j++)if(I.rsi[j]>prior)prior=I.rsi[j];
+  const near=Math.abs(c[i]-I.e1[i])/I.e1[i]*100<=S.pullPct;const rs=I.rsi[i]>=S.rsiLo&&I.rsi[i]<=S.rsiHi&&prior>S.rsiPrior;
+  R.setup=warm&&(near||rs);R.setupWhy=near&&rs?'near 20 EMA + RSI reset':near?'near 20 EMA':rs?'RSI reset':'';
+  R.trigger=i>0&&b.v>=S.volMult*I.vAvg[i]&&c[i]>c[i-1];
+  R.pass=R.price&&R.liq&&R.cat&&R.trend&&R.setup&&R.trigger;R.base=R.price&&R.liq&&R.cat&&R.trend;R.warm=warm;return R}
+function plan(I,i,S,entry){
+  const{B}=I;entry=entry??B[i].c;let lo=Infinity;for(let j=Math.max(0,i-S.swingDays+1);j<=i;j++)lo=Math.min(lo,B[j].l);
+  const sSw=lo-0.1,sAtr=entry-S.atrMult*I.atr[i];
+  let stop=S.stopMode==='swing'?sSw:S.stopMode==='atr'?sAtr:S.stopMode==='tighter'?Math.max(sSw,sAtr):Math.min(sSw,sAtr);
+  if(!(stop<entry))stop=sAtr;stop=tick(stop);const risk=entry-stop;const target=tick(entry+S.targetR*risk);
+  const cb=cbPct(B[i].rc);const k=B[i].c/B[i].rc; // adjusted/raw factor (1 on latest bar)
+  return{entry,stop,target,risk,sSw:tick(sSw),sAtr:tick(sAtr),cb,up:tick(B[i].c*(1+cb/100)),dn:tick(B[i].c*(1-cb/100)),
+    limDownR:B[i].c*cb/100/risk,daysToTarget:Math.ceil(Math.log(target/entry)/Math.log(1+cb/100)),riskPctPx:risk/entry*100,k}}
+function size(p,S){const cost=S.costPct/100;const riskTk=S.capital*S.riskPct/100;const perShare=p.risk+p.entry*cost*2;
+  const byRisk=Math.floor(riskTk/perShare);const byCash=Math.floor(S.capital/(p.entry*(1+cost)));const sh=Math.max(0,Math.min(byRisk,byCash));
+  return{sh,byRisk,byCash,cash:sh*p.entry*(1+cost),riskTk:sh*perShare,capped:byCash<byRisk}}
+function scan(DB,S,cat){
+  const out=[];let last='';const adj={};
+  for(const s of Object.keys(DB)){const{B,adj:a}=bars(DB[s]);if(a)adj[s]=a;if(!B.length)continue;const I=indic(B,S);const i=B.length-1;
+    if(B[i].d>last)last=B[i].d;const R=check(I,i,S,cat.has(s));const P=plan(I,i,S);
+    out.push({s,I,i,R,P,d:B[i].d,c:B[i].rc,chg:i?(B[i].c/B[i-1].c-1)*100:0,rsi:I.rsi[i],volX:B[i].v/I.vAvg[i],valCr:I.valAvg[i]/1e7,n:B.length})}
+  for(const o of out)o.stale=o.d<last;
+  return{out,last,adj};
+}
+function backtest(DB,S,cat,mode){ // mode 'full' or 'base'
+  const cost=S.costPct/100;const T=[];let skipUp=0,skipGap=0;
+  for(const s of Object.keys(DB)){const{B}=bars(DB[s]);if(B.length<S.ema3+5)continue;const I=indic(B,S);const inC=cat.has(s);
+    for(let i=S.ema3;i<B.length-1;i++){const R=check(I,i,S,inC);if(!(mode==='base'?R.base:R.pass))continue;
+      const j=i+1;const cb=cbPct(B[i].rc)/100;if(B[j].o>=B[i].c*(1+cb)*0.999){skipUp++;continue}
+      const entry=B[j].o;const P=plan(I,i,S,entry);if(!(P.risk>0)||entry<=P.stop){skipGap++;continue}
+      let ex=null,k=j,why='time';
+      for(k=j;k<B.length&&k<=j+S.maxHold;k++){if(k-j<S.minHold)continue;const b=B[k];
+        if(b.o<=P.stop){ex=b.o;why='stop (gap)';break}if(b.o>=P.target){ex=b.o;why='target (gap)';break}
+        if(b.l<=P.stop){ex=P.stop;why='stop';break}if(b.h>=P.target){ex=P.target;why='target';break}}
+      if(ex==null){k=Math.min(k-1,B.length-1);if(k<j+S.maxHold)why='open';ex=B[k].c}
+      const netR=(ex*(1-cost)-entry*(1+cost))/P.risk;const pct=(ex*(1-cost)/(entry*(1+cost))-1)*100;
+      T.push({s,d:B[j].d,x:B[k].d,entry,stop:P.stop,target:P.target,exit:ex,why,netR,pct,hold:k-j,setup:R.setupWhy});i=k}}
+  T.sort((a,b)=>a.d<b.d?-1:1);return{T,skipUp,skipGap};
+}
+function stats(T){const C=T.filter(t=>t.why!=='open');const n=C.length;if(!n)return{n:0};const W=C.filter(t=>t.netR>0),L=C.filter(t=>t.netR<=0);
+  const sum=a=>a.reduce((x,t)=>x+t.netR,0);let streak=0,mx=0;for(const t of C){if(t.netR<=0){streak++;mx=Math.max(mx,streak)}else streak=0}
+  const gw=sum(W),gl=-sum(L);const yrs={};for(const t of C){const y=t.d.slice(0,4);(yrs[y]=yrs[y]||[]).push(t)}
+  return{n,win:W.length/n*100,avgW:W.length?gw/W.length:0,avgL:L.length?-gl/L.length:0,exp:sum(C)/n,pf:gl?gw/gl:Infinity,streak:mx,hold:C.reduce((a,t)=>a+t.hold,0)/n,
+    avgPct:C.reduce((a,t)=>a+t.pct,0)/n,worst:Math.min(...C.map(t=>t.netR)),stopGap:C.filter(t=>t.why==='stop (gap)').length,
+    years:Object.keys(yrs).sort().map(y=>{const a=yrs[y];return{y,n:a.length,win:a.filter(t=>t.netR>0).length/a.length*100,exp:sum(a)/a.length}}),open:T.length-n}}
+
+// Demo data generator: made-up prices, clearly labelled as such in the page
+function demoDB(){
+  let seed=7;const rnd=()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+  const DB={};const days=[];const d=new Date();d.setDate(d.getDate()-1);
+  while(days.length<520){const w=d.getDay();if(w!==5&&w!==6)days.unshift(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'));d.setDate(d.getDate()-1)}
+  const spec=[['DEMOBANK',35,.0009],['DEMOPHARMA',180,.0012],['DEMOCEMENT',95,.0004],['DEMOTEX',14,.0002],['DEMOPOWER',62,-.0006],['DEMOFOOD',240,.0010],['DEMOTEL',310,.0007],['DEMOINS',48,.0011],['DEMOJUTE',820,-.0002],['DEMOFUEL',120,.0008],['DEMOSTEEL',28,.0013],['DEMOIT',55,.0005]];
+  for(const[s,p0,dr]of spec){let p=p0;const A=DB[s]={};const baseV=3e7/p0*(0.5+rnd());
+    days.forEach((dt,i)=>{const sh=(rnd()-.5)*.04+dr+Math.sin(i/40)*.003;const o=p*(1+(rnd()-.5)*.01);p=Math.max(1,p*(1+sh));
+      const h=Math.max(o,p)*(1+rnd()*.012),l=Math.min(o,p)*(1-rnd()*.012);let v=Math.round(baseV*(0.5+rnd()*1.2)*(sh>0.012?2.2:1));
+      const r=x=>Math.round(x*10)/10;A[dt]=[r(o),r(h),r(l),r(p),v,null,null]});
+    if(s==='DEMOBANK'||s==='DEMOSTEEL'){const k=days[days.length-1],pk=A[days[days.length-2]];const c=Math.round(pk[3]*1.014*10)/10;A[k]=[pk[3],Math.round(c*1.005*10)/10,Math.round(pk[3]*.995*10)/10,c,Math.round(baseV*2.8),null,null]}}
+  return DB;
+}
+
+// ---- UI ----
+const $=s=>document.querySelector(s);
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const f1=x=>isFinite(x)?(+x).toFixed(1):'–',f2=x=>isFinite(x)?(+x).toFixed(2):'–';
+const tk=x=>isFinite(x)?Math.round(x).toLocaleString('en-IN'):'–';
+const FIELDS=[
+ ['Filters',[['minPrice','Min price (Tk)',1],['minValCr','Min avg daily value (crore Tk)',0.1],['valDays','Days for avg value',1],['useCat','Category A only','bool']]],
+ ['Trend',[['ema2','Mid EMA (close must be above)',1],['ema3','Slow EMA (mid must be above)',1]]],
+ ['Setup (either one)',[['ema1','Pullback EMA',1],['pullPct','Within % of pullback EMA',0.5],['rsiLen','RSI length',1],['rsiLo','RSI low',1],['rsiHi','RSI high',1],['rsiPrior','RSI was above',1],['rsiLook','…within last N days',1]]],
+ ['Trigger',[['volMult','Volume ≥ this × average',0.1],['volDays','Days for avg volume',1]]],
+ ['Trade plan',[['stopMode','Stop method','sel',[['wider','Wider of swing low / ATR (guess)'],['tighter','Tighter of the two'],['swing','Swing low only'],['atr','ATR only']]],['swingDays','Swing low lookback (days)',1],['atrLen','ATR length',1],['atrMult','ATR multiple',0.1],['targetR','Target (R multiple)',0.5]]],
+ ['Money',[['capital','Capital (Tk)',1000],['riskPct','Risk per trade (% of capital)',0.25],['costPct','Cost per side % (guess: brokerage + fees)',0.05]]],
+ ['Backtest',[['minHold','Days before you can sell (guess, settlement)',1],['maxHold','Max holding days',1]]]];
+let S={...DEF},DB={},CAT=new Set(),isDemo=false,SC=null,sel=null;
+try{Object.assign(S,JSON.parse(localStorage.getItem('dse_s')||'{}'))}catch(e){}
+try{CAT=new Set(JSON.parse(localStorage.getItem('dse_cat')||'[]'))}catch(e){}
+const catSet=()=>isDemo?new Set(Object.keys(DB)):(useCatAuto()?new Set(AUTOCAT):CAT);
+const saveS=()=>{try{localStorage.setItem('dse_s',JSON.stringify(S))}catch(e){}};
+// IndexedDB for price data
+const idb=()=>new Promise((ok,no)=>{try{const r=indexedDB.open('dse_scanner',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}});
+async function put(k,v){try{const d=await idb();await new Promise((ok,no)=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=ok;t.onerror=()=>no(t.error)})}catch(e){}}
+async function get(k){try{const d=await idb();return await new Promise((ok,no)=>{const r=d.transaction('kv').objectStore('kv').get(k);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}catch(e){return null}}
+
+function renderFields(){
+  $('#fieldsBox').innerHTML=FIELDS.map(([g,fs])=>`<h3>${g}</h3><div class="fields">${fs.map(([k,l,st,opt])=>
+    st==='bool'?`<label><span>${l}</span><select id="f_${k}"><option value="1">Yes</option><option value="0">No</option></select></label>`:
+    st==='sel'?`<label><span>${l}</span><select id="f_${k}">${opt.map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select></label>`:
+    `<label><span>${l}</span><input id="f_${k}" type="number" step="${st}" inputmode="decimal"></label>`).join('')}</div>`).join('');
+  syncFields();
+  for(const[,fs]of FIELDS)for(const[k,,st]of fs){$('#f_'+k).addEventListener('change',e=>{const v=e.target.value;
+    S[k]=st==='bool'?v==='1':st==='sel'?v:(isFinite(+v)&&v!==''?+v:DEF[k]);saveS();run()})}
+}
+function syncFields(){for(const[,fs]of FIELDS)for(const[k,,st]of fs){const el=$('#f_'+k);el.value=st==='bool'?(S[k]?'1':'0'):S[k]}}
+
+function run(){
+  const n=Object.keys(DB).length;
+  if(!n){$('#dataline').textContent='No data loaded yet.';$('#hitTable').innerHTML='';$('#allTable').innerHTML='';$('#planCard').innerHTML='<p class="muted">Load data in the Data section.</p>';return}
+  const CS=catSet(),catOn=S.useCat&&CS.size>0;const S2={...S,useCat:catOn};
+  SC=scan(DB,S2,CS);const{out,last}=SC;
+  const hits=out.filter(o=>o.R.pass&&!o.stale).sort((a,b)=>b.volX-a.volX);
+  $('#demoNote').hidden=!isDemo;
+  const lastD=new Date(last+'T00:00:00');const age=Math.round((new Date()-lastD)/864e5);
+  const warn=[];if(age>4)warn.push(`Your data ends on ${last}, ${age} days ago. Hits are for that date, not today.`);
+  if(S.useCat&&!CS.size)warn.push('No category A list saved, so the category rule is OFF. Hits may include B, N or Z stocks. Add the list in the Data section.');
+  const short=out.filter(o=>!o.R.warm).length;if(short)warn.push(`${short} of ${out.length} stocks have fewer than ${S.ema3} days of history, so they cannot pass the trend rule.`);
+  $('#staleNote').hidden=!warn.length;$('#staleNote').innerHTML=warn.map(esc).join('<br>');
+  $('#dataline').innerHTML=`<strong>${n}</strong> stocks · last date <strong>${esc(last)}</strong>${isDemo?' · demo data':''}`;
+  $('#hitline').innerHTML=`<strong style="font-size:32px">${hits.length}</strong> hit${hits.length===1?'':'s'} today`;
+  $('#hitTable').innerHTML=hits.length?`<thead><tr><th>Stock</th><th>Close</th><th>Entry</th><th>Stop</th><th>Target</th><th>Shares</th><th>Setup</th></tr></thead><tbody>${hits.map(o=>{const z=size(o.P,S);
+    return`<tr data-s="${esc(o.s)}"><td class="sym">${esc(o.s)}</td><td>${f1(o.c)}</td><td>${f1(o.P.entry)}</td><td>${f1(o.P.stop)}</td><td>${f1(o.P.target)}</td><td>${tk(z.sh)}</td><td style="text-align:left">${esc(o.R.setupWhy)}</td></tr>`}).join('')}</tbody>`
+    :`<tbody><tr><td>No stock passes every rule on ${esc(last)}. That is normal: most days a strict scanner finds nothing, and that is the scanner protecting you. See “All stocks” for the closest ones.</td></tr></tbody>`;
+  if(!sel||!out.find(o=>o.s===sel))sel=hits[0]?.s||null;
+  renderPlan();renderAll();
+}
+function renderPlan(){
+  const o=SC?.out.find(x=>x.s===sel);document.querySelectorAll('tr[data-s]').forEach(r=>r.classList.toggle('sel',r.dataset.s===sel));
+  if(!o){$('#planCard').innerHTML='<p class="muted">No hit selected. Click any row here or in “All stocks”.</p>';return}
+  const P=o.P,z=size(P,S),adj=SC.adj[o.s];
+  const flags=[];
+  if(!o.R.pass)flags.push(`<b>Not a hit.</b> Fails: ${['price','liq','cat','trend','setup','trigger'].filter(k=>!o.R[k]).join(', ')}.`);
+  flags.push(`Tomorrow’s circuit band is ${f1(P.dn)} to ${f1(P.up)} (${P.cb}%). If it opens at the upper limit, do not chase it.`);
+  flags.push(P.limDownR>1?`<span class="n">One lower-circuit day (−${P.cb}%) would cost ${f2(P.limDownR)}R, more than your planned loss. Your stop can be skipped if nobody is buying.</span>`:`One lower-circuit day would cost ${f2(P.limDownR)}R, so the stop sits inside one day’s limit.`);
+  flags.push(`Target needs +${f1((P.target/P.entry-1)*100)}%: at least ${P.daysToTarget} limit-up day${P.daysToTarget>1?'s':''}; realistically one to four weeks.`);
+  if(P.riskPctPx>12)flags.push(`<span class="n">Stop is ${f1(P.riskPctPx)}% away. That is wide; the position will be small.</span>`);
+  if(z.capped)flags.push('Position is capped by your cash, not by risk.');
+  if(adj)flags.push(`Prices were adjusted ${adj} time${adj>1?'s':''} for bonus/rights. Check the chart looks right.`);
+  if(o.valCr<S.minValCr*2)flags.push('Liquidity is close to the minimum. Expect slippage when selling.');
+  $('#planCard').innerHTML=`<h2>${esc(o.s)}</h2><div class="muted">${esc(o.d)} · close ${f1(o.c)} (${o.chg>=0?'+':''}${f1(o.chg)}%) · RSI ${f1(o.rsi)} · volume ${f2(o.volX)}× avg · value ${f2(o.valCr)} cr/day</div>
+  <svg id="chart" role="img" aria-label="Price chart with EMAs and trade levels"></svg>
+  <div class="kv"><div><small>Entry (near)</small><b>${f1(P.entry)}</b></div><div><small>Stop</small><b>${f1(P.stop)}</b></div><div class="a"><small>Target ${S.targetR}R</small><b>${f1(P.target)}</b></div>
+  <div><small>Risk per share</small><b>${f2(P.risk)}</b></div><div><small>Shares at ${S.riskPct}% risk</small><b>${tk(z.sh)}</b></div><div><small>Cash needed</small><b>${tk(z.cash)}</b></div><div><small>Tk at risk</small><b>${tk(z.riskTk)}</b></div><div><small>At 2% risk</small><b>${tk(size(P,{...S,riskPct:2}).sh)}</b></div></div>
+  <div class="muted">Swing-low stop ${f1(P.sSw)} · ATR stop ${f1(P.sAtr)} · method: ${esc(S.stopMode)}</div><ul class="flags">${flags.map(f=>`<li>${f}</li>`).join('')}</ul>`;
+  const svg=$('#chart');const draw=()=>chart(svg,o);draw();const ro=new ResizeObserver(draw);ro.observe(svg);
+}
+function chart(svg,o){
+  const W=svg.clientWidth||600,H=260,{I}=o;const n=I.B.length,a=Math.max(0,n-120);const k=o.P.k;
+  const sl=(arr)=>arr.slice(a).map(x=>x/k);const c=sl(I.c),e1=sl(I.e1),e2=sl(I.e2),e3=sl(I.e3);
+  const ys=[...c,o.P.stop,o.P.target,...e1,...e2,...e3].filter(isFinite);const lo=Math.min(...ys),hi=Math.max(...ys);const pad=30;
+  const X=i=>6+i*(W-pad-12)/(c.length-1||1),Y=v=>10+(hi-v)/(hi-lo||1)*(H-30);
+  const line=(arr,col,w,dash)=>{let d='';arr.forEach((v,i)=>{if(isFinite(v))d+=(d?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1)});return`<path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" ${dash?'stroke-dasharray="4 4"':''}/>`};
+  const hl=(v,col,t)=>`<line x1="0" x2="${W-pad}" y1="${Y(v)}" y2="${Y(v)}" stroke="${col}" stroke-dasharray="5 4"/><text x="${W-pad+2}" y="${Y(v)+4}" font-size="11" fill="${col}">${t}</text>`;
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  svg.innerHTML=line(e3,'#9a948a',1.5)+line(e2,'#5d5850',1.5)+line(e1,'#c8371e',1.2,true)+line(c,'currentColor',2)+hl(o.P.stop,'#c8371e','stop')+hl(o.P.target,'#1d6b3a','tgt')+
+   `<text x="6" y="${H-4}" font-size="11" fill="currentColor" opacity=".7">Last ${c.length} days · close (black), 20 EMA (red dashed), 50 EMA (dark grey), 200 EMA (light grey)</text>`;
+}
+function renderAll(){
+  if(!SC)return;const q=$('#q').value.trim().toUpperCase(),m=$('#showSel').value;const K=['price','liq','cat','trend','setup','trigger'];
+  let rows=SC.out.filter(o=>(!q||o.s.includes(q)));const sc=o=>K.filter(k=>o.R[k]).length;
+  if(!q){if(m==='near')rows=rows.filter(o=>sc(o)>=4);if(m==='pass')rows=rows.filter(o=>o.R.pass)}
+  rows.sort((a,b)=>sc(b)-sc(a)||b.valCr-a.valCr);const shown=rows.slice(0,300);
+  const t=v=>v?'<span class="y">✓</span>':'<span class="n">×</span>';
+  $('#allTable').innerHTML=`<thead><tr><th>Stock</th><th>Close</th><th>Value cr</th><th>RSI</th><th>Vol ×</th><th>Price</th><th>Liquid</th><th>Cat A</th><th>Trend</th><th>Setup</th><th>Trigger</th></tr></thead><tbody>${shown.map(o=>
+    `<tr data-s="${esc(o.s)}"><td class="sym">${esc(o.s)}${o.stale?' <span class="muted">(old)</span>':''}</td><td>${f1(o.c)}</td><td>${f2(o.valCr)}</td><td>${f1(o.rsi)}</td><td>${f2(o.volX)}</td>${K.map(k=>`<td>${k==='cat'&&!(S.useCat&&catSet().size)?'<span class="muted">off</span>':t(o.R[k])}</td>`).join('')}</tr>`).join('')}</tbody>`;
+  $('#allNote').textContent=`${rows.length} shown${rows.length>300?' (first 300)':''}. “(old)” means the stock did not trade on the last date.`;
+  document.querySelectorAll('tr[data-s]').forEach(r=>r.classList.toggle('sel',r.dataset.s===sel));
+}
+function runBt(){
+  if(!Object.keys(DB).length){$('#btStatus').textContent='Load data first.';return}
+  $('#btStatus').textContent='Running…';
+  setTimeout(()=>{const CS=catSet(),catOn=S.useCat&&CS.size>0;const S2={...S,useCat:catOn};
+    const A=backtest(DB,S2,CS,'full'),Bs=backtest(DB,S2,CS,'base');const a=stats(A.T),b=stats(Bs.T);
+    $('#btStatus').textContent='';
+    if(!a.n){$('#btOut').innerHTML=`<div class="banner soft">No completed trades. You need more history: at least ${S.ema3} days before the first signal can appear, plus room to exit.</div>`;return}
+    const pfm=x=>x===Infinity?'∞':f2(x);
+    const verdict=a.n<30?`Only ${a.n} trades. That is too few to trust either way; treat the numbers as noise.`:
+      a.exp<=0?`After costs these rules lost money on this data (${f2(a.exp)}R per trade). Do not trade them as they are.`:
+      a.exp<=b.exp?`The rules made money, but no more than simply buying liquid uptrending stocks (baseline ${f2(b.exp)}R). The entry trigger is not adding an edge here.`:
+      `The rules made ${f2(a.exp)}R per trade after costs and beat the trend-only baseline (${f2(b.exp)}R). That is a reason to paper-trade, not proof.`;
+    const bins=[-2,-1.5,-1,-0.5,0,0.5,1,1.5,2,2.5];const C=A.T.filter(t=>t.why!=='open');const cnt=bins.map((x,i)=>C.filter(t=>t.netR>=x&&(i===bins.length-1||t.netR<bins[i+1])).length);
+    cnt[0]+=C.filter(t=>t.netR<bins[0]).length;const mx=Math.max(...cnt,1);
+    $('#btOut').innerHTML=`<div class="banner ${a.exp>0&&a.n>=30&&a.exp>b.exp?'soft':''}">${esc(verdict)}</div>
+    <div class="big"><div><small>Trades</small><b>${a.n}</b></div><div><small>Win rate</small><b>${f1(a.win)}%</b></div><div><small>Avg per trade</small><b>${f2(a.exp)}R</b></div><div><small>Profit factor</small><b>${pfm(a.pf)}</b></div><div><small>Worst losing streak</small><b>${a.streak}</b></div><div><small>Avg hold</small><b>${f1(a.hold)} d</b></div></div>
+    <div class="grid"><div><h3>Full rules vs baseline</h3><div class="scroll"><table><thead><tr><th>Test</th><th>Trades</th><th>Win %</th><th>Avg win</th><th>Avg loss</th><th>Avg R</th><th>Avg %</th></tr></thead><tbody>
+    <tr><td>Full rules</td><td>${a.n}</td><td>${f1(a.win)}</td><td>${f2(a.avgW)}</td><td>${f2(a.avgL)}</td><td>${f2(a.exp)}</td><td>${f2(a.avgPct)}</td></tr>
+    <tr><td>Trend + liquidity only</td><td>${b.n}</td><td>${f1(b.win)}</td><td>${f2(b.avgW)}</td><td>${f2(b.avgL)}</td><td>${f2(b.exp)}</td><td>${f2(b.avgPct)}</td></tr></tbody></table></div>
+    <h3>By year</h3><div class="scroll"><table><thead><tr><th>Year</th><th>Trades</th><th>Win %</th><th>Avg R</th></tr></thead><tbody>${a.years.map(y=>`<tr><td>${y.y}</td><td>${y.n}</td><td>${f1(y.win)}</td><td>${f2(y.exp)}</td></tr>`).join('')}</tbody></table></div></div>
+    <div><h3>Result of each trade (R)</h3><div class="bars">${bins.map((x,i)=>`<div><span>${i===0?'≤ ':''}${x}${i<bins.length-1?' to '+bins[i+1]:'+'}</span><i class="${x<0?'neg':''}" style="width:${cnt[i]/mx*100}%"></i><span>${cnt[i]}</span></div>`).join('')}</div>
+    <p class="muted">Win rate alone means little. With a 2R target you break even near 35% wins before costs. Stops that gapped through: ${a.stopGap}. Skipped because the next day opened at the upper circuit: ${A.skipUp}. Trades still open at the end of data: ${a.open}.</p></div></div>
+    <details><summary>Last 60 trades</summary><div class="scroll"><table><thead><tr><th>Stock</th><th>Buy</th><th>Sell</th><th>Entry</th><th>Exit</th><th>Why</th><th>Days</th><th>R</th></tr></thead><tbody>${A.T.slice(-60).reverse().map(t=>`<tr><td>${esc(t.s)}</td><td>${t.d}</td><td>${t.x}</td><td>${f1(t.entry)}</td><td>${f1(t.exit)}</td><td>${t.why}</td><td>${t.hold}</td><td class="${t.netR>0?'y':'n'}">${f2(t.netR)}</td></tr>`).join('')}</tbody></table></div></details>`;
+  },30);
+}
+async function addText(text,name){const{rows,skipped}=parseText(text,name);if(isDemo||SRC!=='own'){DB={};isDemo=false;SRC='own'}mergeRows(DB,rows);return{rows:rows.length,skipped}}
+async function persist(){}
+let AUTO=null,AUTOCAT=[],SRC='';
+async function loadAuto(){
+  const r=await fetch('data/scan.json',{cache:'no-cache'});if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();
+  const D={};for(const[s,rows]of Object.entries(j.s)){const o=D[s]={};for(const x of rows)o[j.dates[x[0]]]=[x[1],x[2],x[3],x[4],x[5],x[6]*1e6,x[7]]}
+  AUTO=j;AUTOCAT=j.catA||[];DB=D;isDemo=false;SRC='auto';return j}
+async function loadHistory(){
+  const st=await (await fetch('data/status.json',{cache:'no-cache'})).json();const D={};let n=0;
+  for(const y of st.years){$('#btStatus').textContent='Downloading '+y+'…';const t=await (await fetch('data/history/'+y+'.csv')).text();const p=parseText(t,'');mergeRows(D,p.rows);n+=p.rows.length}
+  DB=D;SRC='history';return n}
+const useCatAuto=()=>{let mine=null;try{mine=localStorage.getItem('dse_cat_mine')}catch(e){}return !mine&&AUTOCAT.length};
+function bind(){
+  $('#hitTable').addEventListener('click',e=>{const r=e.target.closest('tr[data-s]');if(r){sel=r.dataset.s;renderPlan()}});
+  $('#allTable').addEventListener('click',e=>{const r=e.target.closest('tr[data-s]');if(r){sel=r.dataset.s;renderPlan();$('#hits').scrollIntoView({behavior:'smooth'})}});
+  $('#q').addEventListener('input',renderAll);$('#showSel').addEventListener('change',renderAll);
+  $('#runBt').addEventListener('click',runBt);
+  $('#resetS').addEventListener('click',()=>{S={...DEF};saveS();syncFields();run()});
+  $('#addPaste').addEventListener('click',async()=>{const t=$('#paste').value;if(!t.trim())return;const r=await addText(t,'');$('#paste').value='';
+    $('#loadStatus').textContent=r.rows?`Added ${r.rows.toLocaleString()} rows (${r.skipped} skipped).`:'Found no price rows in that text. Check it has dates as YYYY-MM-DD and the price columns.';await persist();run()});
+  $('#files').addEventListener('change',async e=>{let tot=0,sk=0;for(const f of e.target.files){const r=await addText(await f.text(),f.name);tot+=r.rows;sk+=r.skipped}
+    $('#loadStatus').textContent=`Added ${tot.toLocaleString()} rows from ${e.target.files.length} file(s) (${sk} skipped).`;e.target.value='';await persist();run()});
+  $('#loadDemo').addEventListener('click',async()=>{DB=demoDB();isDemo=true;await persist();run()});
+  $('#saveCat').addEventListener('click',()=>{CAT=new Set($('#catBox').value.toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean));try{localStorage.setItem('dse_cat',JSON.stringify([...CAT]))}catch(e){}
+    try{localStorage.setItem('dse_cat_mine','1')}catch(e){}$('#catStatus').textContent=`${CAT.size} codes saved. Your list is used instead of the automatic one.`;run()});
+  $('#useAutoCat').addEventListener('click',()=>{try{localStorage.removeItem('dse_cat_mine')}catch(e){}showCat();run()});
+  $('#reload').addEventListener('click',boot);
+  $('#fullHist').addEventListener('click',async()=>{try{const n=await loadHistory();$('#btStatus').textContent=`Loaded ${n.toLocaleString()} rows of history.`;run();runBt()}catch(e){$('#btStatus').textContent='Could not load history: '+e.message}});
+}
+function showCat(){const auto=useCatAuto();$('#catBox').value=(auto?AUTOCAT:[...CAT]).join(' ');
+  $('#catStatus').textContent=auto?`Automatic list: ${AUTOCAT.length} codes from DSE.`:CAT.size?`Your own list: ${CAT.size} codes.`:'No list yet: the category rule is off.'}
+async function boot(){$('#loadStatus').textContent='Loading…';
+  try{const j=await loadAuto();const age=(Date.now()-new Date(j.updated))/36e5;
+    $('#loadStatus').textContent=`Data updated ${new Date(j.updated).toLocaleString()} (${Object.keys(j.s).length} stocks).`}
+  catch(e){DB=demoDB();isDemo=true;SRC='demo';$('#loadStatus').textContent='Automatic data not available yet ('+e.message+'). Showing demo data.'}
+  showCat();run()}
+renderFields();bind();boot();
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+}
+</script>
+</body></html>

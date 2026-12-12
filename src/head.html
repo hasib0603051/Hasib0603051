@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DSE swing scanner</title>
+<meta name="claude:search" content="A stock scanner for the Dhaka Stock Exchange that filters pasted or uploaded daily price data for swing-trade setups: trend, pullback, and volume rules. It shows entry, stop, target, circuit-breaker checks and position size for each hit, and backtests the rules on the same data. Table-led layout in stone, black and brick red. Similar to a stock screener or technical scanner.">
+<meta name="theme-color" content="#141210"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><link rel="icon" href="icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#141210,#ece8e2);--mut:light-dark(#5d5850,#a39d93);--pan:light-dark(#fff,#211e1b);--rule:light-dark(#cfcac2,#3a3530);--acc:#c8371e;--acc2:light-dark(#c8371e,#ef6a52);--ok:light-dark(#1d6b3a,#5fc285);--no:light-dark(#b3311b,#ef6a52)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}html{scroll-padding-top:72px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+header{background:var(--ink);color:var(--bg)}header .wrap{padding-block:22px 18px;display:flex;flex-wrap:wrap;gap:8px 24px;align-items:end;justify-content:space-between}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0;font-weight:700}h1 b{color:var(--acc2)}
+h2{font-size:26px;line-height:1.1;margin:0 0 6px}h3{font-size:18px;margin:18px 0 6px}
+.stat{font-size:14px;opacity:.85}.stat strong{font-size:16px}
+nav.scroll{display:flex;gap:4px;white-space:nowrap;background:var(--pan);border-bottom:1px solid var(--rule)}nav a{flex:none;color:var(--ink);text-decoration:none;padding:12px 14px;font-weight:500;font-size:15px}nav a:hover{color:var(--acc2)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+section{padding:28px 0;border-bottom:1px solid var(--rule)}
+.lede{color:var(--mut);margin:0 0 14px;max-width:70ch}
+.banner{background:var(--acc);color:#fff;padding:10px 14px;margin:14px 0;font-size:15px}.banner.soft{background:var(--pan);color:var(--ink);border-left:4px solid var(--acc)}
+table{border-collapse:collapse;width:100%;background:var(--pan);font-variant-numeric:tabular-nums}
+th,td{padding:9px 10px;text-align:right;border-bottom:1px solid var(--rule);white-space:nowrap;font-size:15px}
+th{font-size:13px;color:var(--mut);font-weight:500;text-align:right;border-bottom:2px solid var(--ink)}
+th:first-child,td:first-child{text-align:left}
+tbody tr{cursor:pointer}tbody tr:hover{background:light-dark(#f4f1ec,#2a2622)}tr.sel{background:light-dark(#fbe9e5,#3a221d)!important}
+td.sym{font-weight:700}.y{color:var(--ok);font-weight:700}.n{color:var(--no)}
+.grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--pan);padding:16px;border-top:3px solid var(--ink)}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px 16px;margin:10px 0}
+.kv div{border-bottom:1px solid var(--rule);padding-bottom:6px}.kv small{display:block;color:var(--mut);font-size:13px}.kv b{font-size:22px;font-variant-numeric:tabular-nums}
+.kv .a b{color:var(--acc2)}
+.flags{margin:10px 0 0;padding-left:18px;font-size:15px}.flags li{margin:4px 0}
+svg{display:block;width:100%;height:260px}
+.fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px 18px}
+label{display:block;font-size:14px;color:var(--mut)}label span{display:block;margin-bottom:3px}
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--pan);border:1px solid var(--rule);padding:9px 10px;width:100%;min-height:44px}
+textarea{min-height:120px;font-size:14px;font-family:ui-monospace,monospace}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--acc2);outline-offset:1px}
+button{font:inherit;font-weight:700;min-height:44px;padding:8px 16px;border:2px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer}
+button.ghost{background:transparent;color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}
+.tabs button{background:transparent;color:var(--ink);border-width:0 0 3px;border-color:transparent}.tabs button[aria-pressed=true]{border-color:var(--acc)}
+.big{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:2px;background:var(--rule);margin:12px 0}
+.big div{background:var(--pan);padding:14px}.big small{display:block;color:var(--mut);font-size:13px}.big b{font-size:30px;line-height:1.1;font-variant-numeric:tabular-nums}
+.bars div{display:grid;grid-template-columns:70px minmax(0,1fr) 44px;gap:8px;align-items:center;font-size:14px;margin:3px 0}.bars i{display:block;height:16px;background:var(--ink)}.bars i.neg{background:var(--acc)}
+.muted{color:var(--mut);font-size:14px}ul.plain{padding-left:18px}ul.plain li{margin:6px 0;max-width:75ch}
+details{background:var(--pan);padding:12px 14px;margin:10px 0}summary{cursor:pointer;font-weight:700}
+@media(max-width:600px){table{font-size:13px}th,td{padding:7px 6px;font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
+<header><div class="wrap"><div><h1>DSE swing <b>scanner</b></h1><div class="stat" id="dataline">Loading…</div></div><div class="stat" id="hitline"></div></div></header>
+<nav class="scroll" aria-label="Sections"><a href="#hits">Hits</a><a href="#all">All stocks</a><a href="#backtest">Backtest</a><a href="#rules">Rules</a><a href="#data">Data</a><a href="#limits">Limits</a></nav>
+<main class="wrap">
+<div id="demoNote" class="banner" hidden>You are looking at made-up demo data (stocks named DEMO…). Nothing here is a real signal. The automatic DSE data could not be loaded yet.</div>
+<div id="staleNote" class="banner soft" hidden></div>
+<section id="hits"><h2>Today’s hits</h2><p class="lede" id="hitsLede">Stocks that pass every rule on the last date in your data. Click one to see its trade plan.</p>
+<div class="grid"><div class="scroll"><table class="stack" id="hitTable"></table></div><div class="card" id="planCard"><p class="muted">Pick a stock to see its plan.</p></div></div></section>
+<section id="all"><h2>All stocks, rule by rule</h2><p class="lede">Every stock and which rule it fails. A tick means pass. Use it to learn what “almost” looks like, not to bend the rules.</p>
+<div class="row"><label style="flex:1 1 240px"><span>Find a stock</span><input id="q" placeholder="e.g. BATBC"></label><label style="flex:0 1 220px"><span>Show</span><select id="showSel"><option value="near">Close to passing (4+ of 6)</option><option value="all">All</option><option value="pass">Hits only</option></select></label></div>
+<div class="scroll"><table id="allTable"></table></div><p class="muted" id="allNote"></p></section>
+<section id="backtest"><h2>Backtest on your data</h2><p class="lede">Replays the rules on every past day in the data you loaded. Buy at the next day’s open, exit at stop, target, or after the max holding days. Costs are charged on both sides. If stop and target fall on the same day it assumes the stop hit first.</p>
+<div class="row"><button id="runBt">Run backtest</button><button class="ghost" id="fullHist">Load full history first (bigger download)</button><span class="muted" id="btStatus"></span></div><div id="btOut"></div></section>
+<section id="rules"><h2>Rules and settings</h2><p class="lede">All thresholds are editable and saved in this browser. Values marked “guess” are my assumptions, not DSE facts.</p>
+<div id="fieldsBox"></div><div class="row"><button class="ghost" id="resetS">Reset to defaults</button></div></section>
+<section id="data"><h2>Data</h2>
+<p class="lede" id="autoInfo">Prices update automatically every trading day around 4 pm Dhaka time, from the DSE day-end archive. Open the app after that to see the new scan.</p>
+<div class="row"><button id="reload">Check for new data</button><span class="muted" id="loadStatus"></span></div>
+<h3>Category A list</h3><p class="lede" id="catInfo">The price archive does not say which category a stock is in. The daily update tries to fetch the A list from DSE. If it is missing, paste the A codes here (any separator).</p>
+<label><span>Category A trading codes</span><textarea id="catBox" placeholder="ACI BATBC BXPHARMA GP SQURPHARMA …"></textarea></label>
+<div class="row"><button id="saveCat">Save my list</button><button class="ghost" id="useAutoCat">Use the automatic list</button><span class="muted" id="catStatus"></span></div>
+<details><summary>Add your own data (optional)</summary>
+<p class="muted">Paste the DSE day-end archive table, or upload CSV files with Date, Open, High, Low, Close, Volume and a Symbol column. This replaces the automatic data until you press “Check for new data”.</p>
+<label><span>Paste data</span><textarea id="paste"></textarea></label>
+<div class="row"><button id="addPaste">Add pasted data</button><input type="file" id="files" multiple accept=".csv,.txt,.tsv" style="max-width:320px"><button class="ghost" id="loadDemo">Load demo data</button></div></details></section>
+<section id="limits"><h2>What this cannot do</h2><ul class="plain">
+<li><b>Your data is the ceiling.</b> End-of-day only. A hit today means “look at it before tomorrow’s open”, not “buy at today’s close”.</li>
+<li><b>Prices are not adjusted for you by DSE.</b> Bonus shares and rights cut the price overnight and look like a crash. The page adjusts using the YCP column when the data has it, and otherwise treats any overnight gap above 12% as a corporate action (guess). Check any hit that shows adjustments.</li>
+<li><b>Category list is today’s list.</b> The backtest applies it to the past, which flatters results (survivorship bias: stocks that fell to Z are already gone from your list).</li>
+<li><b>Stops are not guaranteed in Dhaka.</b> On a lower-circuit day there may be no buyers at all. The plan card shows how many R one limit-down day costs. Settlement also means you cannot sell for the first days after buying (minimum hold, guess 2 days).</li>
+<li><b>A backtest is a rear-view mirror.</b> Under 30 trades means it tells you almost nothing. Compare against the trend-only baseline: if the full rules do not beat it, the entry trigger adds nothing.</li>
+<li>Not investment advice. Paper-trade it for a month before using real money.</li></ul></section>
+</main>

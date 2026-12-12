@@ -1,0 +1,28 @@
+name: Update DSE data
+on:
+  schedule:
+    - cron: "45 9 * * 0-4"   # 15:45 Dhaka time, Sunday to Thursday (DSE closes 14:30)
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: update-data
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Fetch DSE prices
+        run: python scripts/fetch_dse.py
+      - name: Commit data
+        run: |
+          git config user.name "dse-data-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          git diff --cached --quiet || git commit -m "Update DSE data $(date -u +%F)"
+          git push
