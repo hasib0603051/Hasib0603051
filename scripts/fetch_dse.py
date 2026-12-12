@@ -8,7 +8,7 @@ Runs in GitHub Actions after the market closes. Stdlib only.
 """
 import csv, datetime as dt, html, json, os, re, sys, time, urllib.request
 
-BASES = ["https://www.dsebd.org", "https://dsebd.org"]
+BASES = ["https://old.dsebd.org"]  
 ROOT = os.path.join(os.path.dirname(__file__), "..", "data")
 HIST = os.path.join(ROOT, "history")
 COLS = ["date", "code", "ltp", "high", "low", "open", "close", "ycp", "trade", "value_mn", "volume"]
@@ -135,7 +135,7 @@ def build_scan(data, cat):
 
 T0 = time.time()
 INCOMPLETE = []
-BUDGET = int(os.environ.get("TIME_BUDGET", "1800"))  # seconds; save what we have and stop after this
+BUDGET = int(os.environ.get("TIME_BUDGET", "2700"))  # seconds; save what we have and stop after this
 
 
 def fetch_span(data, cur, stop, ok, fail):
