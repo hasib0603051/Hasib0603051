@@ -1,6 +1,6 @@
 {
- "ran": "2026-12-23T10:30Z",
- "rows": 314907,
+ "ran": "2026-12-24T10:35Z",
+ "rows": 315535,
  "years": [
   "2024",
   "2025",
@@ -8,9 +8,9 @@
  ],
  "chunks_ok": 1,
  "chunks_failed": 0,
- "catA": 194,
+ "catA": 193,
  "log": [
-  "have 314279 rows; fetching from 2026-12-19",
-  "2026-12-19 to 2026-12-23 : 2513 rows"
+  "have 314907 rows; fetching from 2026-12-20",
+  "2026-12-20 to 2026-12-24 : 3141 rows"
  ]
 }
