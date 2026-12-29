@@ -1,16 +1,19 @@
 {
- "ran": "2026-12-28T10:31Z",
+ "ran": "2026-12-29T10:32Z",
  "rows": 316791,
  "years": [
   "2024",
   "2025",
   "2026"
  ],
- "chunks_ok": 1,
- "chunks_failed": 0,
+ "chunks_ok": 0,
+ "chunks_failed": 1,
  "catA": 193,
  "log": [
-  "have 316163 rows; fetching from 2026-12-24",
-  "2026-12-24 to 2026-12-28 : 1884 rows"
+  "have 316791 rows; fetching from 2026-12-25",
+  "2026-12-25 to 2026-12-29 FAILED: https://old.dsebd.org/day_end_archive.php?startDate=2026-12-25&endDate=2026-12-29&inst=All%20Instrument&archive=data: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: certificate has expired (_ssl.c:1011)>",
+  "category fetch failed /latest_share_price_scroll_group.php?group=A https://old.dsebd.org/latest_share_price_scroll_group.php?group=A: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: certificate has expired (_ssl.c:1011)>",
+  "category fetch failed /latest_share_price_scroll_by_group.php?group=A https://old.dsebd.org/latest_share_price_scroll_by_group.php?group=A: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: certificate has expired (_ssl.c:1011)>",
+  "using saved category list"
  ]
 }
